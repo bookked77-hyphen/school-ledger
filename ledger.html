@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="6">
+<meta name="app-version" content="7">
 <meta name="app-date" content="9 ธ.ค. 2569">
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
@@ -132,7 +132,19 @@ const sum = a => a.reduce((s, x) => s + (x || 0), 0);
 const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const MONTHS_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const FY_MONTHS = [10,11,12,1,2,3,4,5,6,7,8,9];
-const COLLS = ['funds','accounts','vendors','projects','signers','txns'];
+const COLLS = ['funds','accounts','vendors','projects','signers','txns','cats'];
+/* หมวดย่อยภายในประเภทเงินหนึ่ง (ไม่ใช่หัวหมวดของทะเบียน) — ติดที่บรรทัดรายการ items[].catId ใช้สรุปตามหมวดท้ายทะเบียนของประเภทเงินนั้น
+   ชุดตั้งต้น: รายได้อื่น/เบ็ดเตล็ด (r_misc) · เพิ่ม/แก้/ลบเองได้ที่ ข้อมูลหลัก > หมวดย่อย · id คงที่ + updatedAt:1 ให้การลบ (tombstone) ชนะเสมอ */
+const CAT_SEED = {r_misc:['ทุนการศึกษา','ผ้าป่าการศึกษา','ค่าเช่าโรงอาหาร','ค่ารถรับส่ง','ค่าน้ำประปา/ค่าไฟฟ้า','ค่าเช่าสถานที่','ค่าอื่น ๆ']};
+function seedCats(d){
+  d.meta = d.meta || {}; d.cats = d.cats || [];
+  if(d.meta.catSeed) return;
+  for(const [fid, names] of Object.entries(CAT_SEED)){
+    if(!d.funds.some(f => f.id === fid)) continue;
+    names.forEach((name, i) => { const id = `c_${fid}_${i+1}`; if(!d.cats.some(c => c.id === id) && !(id in (d.deleted||{}))) d.cats.push({id, fundId:fid, name, order:i+1, updatedAt:1}); });
+  }
+  d.meta.catSeed = 1;
+}
 const LS_KEY = 'school-ledger-local', LS_MACHINE = 'school-ledger-machine';
 const hasFS = 'showDirectoryPicker' in window;
 
@@ -257,14 +269,16 @@ const PRESET_FUNDS = [
 ];
 function defaultData(fy){
   const t = now(), st = b => Math.round(b*100);   // ชุดตั้งต้นยอดยกมาเป็น 0 ทั้งหมด (ดูหมายเหตุที่ PRESET_ACCTS)
-  return {
+  const d = {
     schema: 2, fy,
     settings: {school:'โรงเรียนโคกกะเทียมวิทยาลัย', office:'อำเภอเมือง จังหวัดลพบุรี', payPrefix:'บค', updatedAt:t},
     meta: {},
     funds: PRESET_FUNDS.map(([id, group, name, cat, acctId, bf, parentId], i) => ({id, group, name, cat, acctId, parentId:parentId||'', bf:st(bf), order:i+1, updatedAt:t})),
     accounts: PRESET_ACCTS.map(([id, kind, name, bf, inCash], i) => ({id, kind, name, bank:'', number:'', bf:st(bf), noCash: inCash ? '' : '1', order:i, ...rptFields(id, i), updatedAt:t})),
-    vendors: [], projects: [], signers: [], txns: [], deleted: {},
+    vendors: [], projects: [], signers: [], txns: [], cats: [], deleted: {},
   };
+  seedCats(d);
+  return d;
 }
 function normalize(d){
   d.schema = d.schema || 1; d.fy = +d.fy;
@@ -278,6 +292,7 @@ function normalize(d){
     if(!f.cat) f.cat = /แผ่นดิน|รอนำส่ง/.test((f.group||'') + (f.name||'')) ? 'land' : 'off';
     f.parentId = f.parentId || ''; f.acctId = f.acctId || '';
   }
+  seedCats(d);
   if(!d.accounts.some(a => a.id === 'cash')) d.accounts.unshift({id:'cash', kind:'cash', name:'เงินสด', bf:0, order:0, updatedAt:0});
   for(const a of d.accounts) if(a.rptOrder === undefined) Object.assign(a, rptFields(a.id, a.order));   // ไฟล์ก่อนมีตั้งค่ารายงานประจำวัน
   d.schema = 2;
@@ -305,6 +320,8 @@ const funds = () => D.funds.slice().sort(byOrder);
 const isParent = id => D.funds.some(f => f.parentId === id);
 const leafFunds = () => funds().filter(f => !isParent(f.id));          // ประเภทเงินที่ลงรายการได้ (ไม่ใช่หัวหมวด)
 const childFunds = pid => funds().filter(f => f.parentId === pid);
+const catsOf = fid => D.cats.filter(c => c.fundId === fid).sort(byOrder);
+const catName = id => D.cats.find(c => c.id === id)?.name || '';
 const accts = () => D.accounts.slice().sort(byOrder);
 const banks = () => accts().filter(a => a.kind !== 'cash');          // บัญชีธนาคาร + เงินฝากส่วนราชการ
 const inCashBook = id => { const a = D.accounts.find(x => x.id === id); return !!a && !a.noCash; };
@@ -400,7 +417,7 @@ function nextVoucher(fy, exceptId){
 }
 function fundLabel(t){
   if(t.kind === 'xfer') return `${acctName(t.fromId)} → ${acctName(t.toId)}`;
-  return t.items.map(i => fundName(i.fundId)).join(' + ');
+  return t.items.map(i => fundName(i.fundId) + (i.catId && catName(i.catId) ? ` – ${catName(i.catId)}` : '')).join(' + ');
 }
 function subOf(p, extra){ return [D.settings.school, `ปีงบประมาณ ${D.fy}`, p === 'all' ? '' : periodRange(p).label, extra].filter(Boolean).join(' · '); }
 const z = v => v ? v : null;
@@ -519,7 +536,8 @@ function fundEvents(fid, start, end){
     if(amt && t.date >= start && t.date <= end){
       const fa = {}; for(const [k, v] of Object.entries(faDelta(t))) if(k.startsWith(fid + '|')) fa[k] = v;
       const loan = t.kind === 'out' && t.payType === 'loan';
-      ev.push({date:t.date, ord:t.createdAt||0, doc:t.docNo||'', desc:t.desc + (t.kind === 'out' && t.vendorId ? ` — ${vendorName(t.vendorId)}` : ''), note:t.note||'',
+      const cn = [...new Set(mine.map(i => catName(i.catId)).filter(Boolean))].join(', ');
+      ev.push({date:t.date, ord:t.createdAt||0, doc:t.docNo||'', desc:(cn ? `[${cn}] ` : '') + t.desc + (t.kind === 'out' && t.vendorId ? ` — ${vendorName(t.vendorId)}` : ''), note:t.note||'',
         rin: t.kind === 'in' ? amt : 0, loan: loan ? amt : 0, vou: t.kind === 'out' && !loan ? amt : 0, fa});
     }
     if(amt && t.kind === 'out' && t.payType === 'loan' && t.loanCleared && t.loanClearedDate >= start && t.loanClearedDate <= end)
@@ -553,6 +571,21 @@ function fundModel(fid, p){
     rows.push({c:[thDate(e.date), e.doc, e.desc, z(e.rin), z(e.loan), z(e.vou), ...B(), e.note]});
   }
   flush();
+  // สรุปตามหมวดย่อย (ถ้าประเภทเงินนี้ตั้งหมวดไว้) — นับตามวันที่รายการ ในช่วงที่เลือก; ยอดยกมา/รายการเก่าที่ไม่ระบุหมวดอยู่แถว “ไม่ระบุหมวด”
+  const cs = catsOf(fid);
+  if(cs.length){
+    const acc = new Map(), get = k => { if(!acc.has(k)) acc.set(k, {rin:0, loan:0, vou:0}); return acc.get(k); };
+    for(const t of txnsIn(R.start, R.end)){
+      if(t.kind === 'xfer') continue;
+      for(const i of t.items) if(i.fundId === fid){ const a = get(cs.some(c => c.id === i.catId) ? i.catId : ''); if(t.kind === 'in') a.rin += i.amount; else if(t.payType === 'loan') a.loan += i.amount; else a.vou += i.amount; }
+    }
+    const lines = [...cs.map(c => [c.id, c.name]), ['', 'ไม่ระบุหมวด']].filter(([k]) => acc.has(k));
+    if(lines.length){
+      rows.push({c:['', '', '', null, null, null, null, null, null, ''], cls:'sp'});
+      rows.push({c:['', '', 'สรุปตามหมวด (ตามวันที่รายการ ในช่วงที่เลือก)', null, null, null, null, null, null, 'รับ − จ่าย'], cls:'sub'});
+      for(const [k, name] of lines){ const a = acc.get(k); rows.push({c:['', '', '   ' + name, z(a.rin), z(a.loan), z(a.vou), null, null, null, fmt(a.rin - a.loan - a.vou)]}); }
+    }
+  }
   return {
     sheet:f?.name||'ประเภทเงิน', title:`ทะเบียนคุมเงินนอกงบประมาณ ${D.settings.school||''}`.trim(), sub:[`ประเภทเงิน ${f?.name||''}`, `ปีงบประมาณ ${D.fy}`, p === 'all' ? '' : R.label].filter(Boolean).join(' · '),
     head:[[{t:'วันที่',rs:2},{t:'ที่เอกสาร',rs:2},{t:'รายการ',rs:2},{t:'รับ',rs:2},{t:'จ่าย',cs:2},{t:'คงเหลือ',cs:3},{t:'หมายเหตุ',rs:2}],
@@ -1313,7 +1346,7 @@ function formFromTxn(t){
   return {kind:t.kind, id:t.id, date:beOf(t.date), docNo:t.docNo||'', autoDoc:false, voucherNo:t.voucherNo||'', autoVoucher:false, useVoucher:!!t.voucherNo,
     rBook: r ? r.book : '', rNo: r ? (r.to > r.from ? `${r.from}-${r.to}` : String(r.from)) : (t.docNo||''),
     desc:t.desc||'', payer:t.payer||'', vendor:vendorName(t.vendorId), projectId:t.projectId||'', accountId:t.accountId||'cash',
-    method:t.method||'transfer', payType:t.payType||'voucher', chequeNo:t.chequeNo||'', items:t.items.length ? t.items.map(i => ({fundId:i.fundId, amount:plainMoney(i.amount)})) : [{fundId:leafFunds()[0]?.id||'', amount:''}],
+    method:t.method||'transfer', payType:t.payType||'voucher', chequeNo:t.chequeNo||'', items:t.items.length ? t.items.map(i => ({fundId:i.fundId, catId:i.catId||'', amount:plainMoney(i.amount)})) : [{fundId:leafFunds()[0]?.id||'', amount:''}],
     fromId:t.fromId||'cash', toId:t.toId||banks()[0]?.id||'cash', amount:'', note:t.note||''};
 }
 
@@ -1419,7 +1452,8 @@ const VIEWS = {
     }
     {
       h += `<label>${F.kind === 'xfer' ? 'ประเภทเงินที่ฝาก / ถอน / โอน และจำนวนเงิน' : 'ประเภทเงิน และจำนวนเงิน (แยกได้หลายประเภทในรายการเดียว เช่น ค่าบำรุงการศึกษาแยกหลายหมวด)'}</label><table class="items">${F.items.map((it, i) => `<tr>
-        <td style="width:60%"><select data-f="items.${i}.fundId">${fundOptions(it.fundId, false, F.kind === 'xfer' ? 'ไม่ระบุประเภทเงิน' : '')}</select></td>
+        <td style="width:60%"><select data-f="items.${i}.fundId">${fundOptions(it.fundId, false, F.kind === 'xfer' ? 'ไม่ระบุประเภทเงิน' : '')}</select>
+          ${F.kind !== 'xfer' && catsOf(it.fundId).length ? `<select data-f="items.${i}.catId" style="margin-top:4px" title="หมวดย่อยของ ${esc(fundName(it.fundId))} (เพิ่มเองได้ที่ ข้อมูลหลัก > หมวดย่อย)"><option value="">— หมวดย่อย: ไม่ระบุ —</option>${catsOf(it.fundId).map(c => `<option value="${c.id}"${c.id === it.catId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}</td>
         <td><input class="money" data-f="items.${i}.amount" value="${esc(it.amount)}" inputmode="decimal" placeholder="0.00"></td>
         <td style="width:40px">${F.items.length > 1 ? `<button class="btn sm danger" data-act="delItem" data-i="${i}">✕</button>` : ''}</td></tr>`).join('')}
         <tr><td><button class="btn sm" data-act="addItem">+ เพิ่มประเภทเงิน</button></td><td class="money"><b id="eTotal">${totalText(F)}</b></td><td></td></tr></table>`;
@@ -1486,7 +1520,7 @@ const VIEWS = {
   master(){
     const M = MASTER[V.master];
     if(!V.mEdit || V.mEdit.coll !== V.master) V.mEdit = {coll:V.master, id:null, vals:{}};
-    const items = V.master === 'funds' ? funds() : V.master === 'accounts' ? accts() : D[V.master].slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
+    const items = V.master === 'funds' ? funds() : V.master === 'accounts' ? accts() : V.master === 'cats' ? D.cats.slice().sort(byOrder) : D[V.master].slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
     const ordered = V.master === 'funds' || V.master === 'accounts';
     const show = (f, r) => f.type === 'money' ? fmt(r[f.k]||0) : f.type === 'select' ? (f.opts().find(o => o[0] === (r[f.k] ?? ''))?.[1] || AKIND[r[f.k]] || r[f.k] || '') : (r[f.k] || '');
     let h = `<div class="subnav">${Object.entries(MASTER).map(([k, m]) => `<button data-act="mtab" data-k="${k}" class="${V.master === k ? 'on' : ''}">${m.title}</button>`).join('')}</div>`;
@@ -1605,6 +1639,9 @@ const MASTER = {
   projects:{title:'โครงการ', help:'(ระยะที่ 2) จะมีทะเบียนคุมโครงการ แสดงงบประมาณ ใช้ไป และคงเหลือ', fields:[
     {k:'name', l:'ชื่อโครงการ', req:1, wide:1}, {k:'fundId', l:'ใช้เงินประเภท', type:'select', opts:() => funds().map(f => [f.id, f.name])},
     {k:'budget', l:'งบประมาณ (บาท)', type:'money'}, {k:'owner', l:'ผู้รับผิดชอบ'}]},
+  cats:{title:'หมวดย่อย', help:'แบ่งรายการภายในประเภทเงินหนึ่งให้ละเอียดขึ้น เช่น “รายได้อื่น/เบ็ดเตล็ด” แยกเป็น ทุนการศึกษา ผ้าป่า ค่าเช่าโรงอาหาร ฯลฯ · ตอนบันทึกรายการ เลือกประเภทเงินแล้วจะมีช่อง “หมวดย่อย” ให้เลือก · ทะเบียนของประเภทเงินนั้นจะมีสรุปตามหมวดท้ายตาราง · เพิ่มหมวดให้ประเภทเงินอื่นได้เช่นกัน · ถ้ามีรายการใช้อยู่ ลบไม่ได้ (เปลี่ยนชื่อได้)', fields:[
+    {k:'fundId', l:'ของประเภทเงิน', type:'select', noBlank:1, opts:() => leafFunds().map(f => [f.id, (f.parentId ? fundName(f.parentId) + ' – ' : '') + f.name])},
+    {k:'name', l:'ชื่อหมวดย่อย', req:1, wide:1}]},
   signers:{title:'ผู้ลงนาม', help:'ชื่อในรายงานคงเหลือประจำวัน: หน้าที่ “กรรมการเก็บรักษาเงิน” (3 คน) และ “ผู้อำนวยการโรงเรียน” · ใช้ในเอกสาร Word (ระยะที่ 2)', fields:[
     {k:'name', l:'ชื่อ-สกุล', req:1}, {k:'position', l:'ตำแหน่ง'},
     {k:'role', l:'หน้าที่', type:'select', opts:() => ['ผู้ลงบัญชี','ผู้ตรวจสอบ','ผู้อำนวยการโรงเรียน','กรรมการเก็บรักษาเงิน','เจ้าหน้าที่การเงิน','ผู้จ่ายเงิน','อื่น ๆ'].map(x => [x, x])}]},
@@ -1618,8 +1655,9 @@ function usage(c, id){
     if(c === 'accounts' && (t.accountId === id || t.fromId === id || t.toId === id)) n++;
     if(c === 'vendors' && t.vendorId === id) n++;
     if(c === 'projects' && t.projectId === id) n++;
+    if(c === 'cats' && t.items.some(i => i.catId === id)) n++;
   }
-  if(c === 'funds') n += D.projects.filter(p => p.fundId === id).length + D.funds.filter(f => f.parentId === id).length;
+  if(c === 'funds') n += D.projects.filter(p => p.fundId === id).length + D.funds.filter(f => f.parentId === id).length + D.cats.filter(x => x.fundId === id).length;
   if(c === 'accounts') n += D.funds.filter(f => f.acctId === id).length;
   return n;
 }
@@ -1642,7 +1680,8 @@ function saveTxn(){
     if(!it.fundId && F.kind !== 'xfer') return alert('กรุณาเลือกประเภทเงิน');
     if(it.fundId && isParent(it.fundId)) return alert(`“${fundName(it.fundId)}” เป็นหัวหมวด กรุณาเลือกหมวดย่อย`);
     if(!(a > 0)) return alert(`จำนวนเงินของ “${it.fundId ? fundName(it.fundId) : 'ไม่ระบุประเภทเงิน'}” ไม่ถูกต้อง`);
-    const ex = t.items.find(x => x.fundId === it.fundId); if(ex) ex.amount += a; else t.items.push({fundId:it.fundId, amount:a});
+    const cid = it.fundId && F.kind !== 'xfer' && catsOf(it.fundId).some(c => c.id === it.catId) ? it.catId : '';
+    const ex = t.items.find(x => x.fundId === it.fundId && (x.catId||'') === cid); if(ex) ex.amount += a; else t.items.push(cid ? {fundId:it.fundId, catId:cid, amount:a} : {fundId:it.fundId, amount:a});
   }
   if(F.kind === 'xfer'){
     t.fromId = F.fromId; t.toId = F.toId; t.docNo = F.docNo.trim();
@@ -1873,6 +1912,7 @@ document.addEventListener('change', e => {
   if(el.dataset.f !== undefined && V.F){
     const k = el.dataset.f;
     setPath(V.F, k, el.type === 'checkbox' ? el.checked : el.value);
+    if(k.endsWith('.fundId')) setPath(V.F, k.replace(/fundId$/, 'catId'), '');   // เปลี่ยนประเภทเงิน → ล้างหมวดย่อยเดิม
     if(k === 'accountId' && V.F.kind === 'out' && el.value !== 'cash' && !V.F.method) V.F.method = 'transfer';
     // เลือกประเภทเงินบรรทัดแรกของรายการจ่าย → ตั้ง "จ่ายจาก" เป็นบัญชีของประเภทเงินนั้น
     if(k === 'items.0.fundId' && V.F.kind === 'out' && !V.F.id){ const a = findIn('funds', el.value)?.acctId; if(a && findIn('accounts', a)) V.F.accountId = a; }
