@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="7">
+<meta name="app-version" content="8">
 <meta name="app-date" content="9 ธ.ค. 2569">
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
@@ -548,9 +548,32 @@ function fundEvents(fid, start, end){
 /* ทะเบียนคุมเงินนอกงบประมาณ แบบ สพฐ.
    รับ | จ่าย (ลูกหนี้ / ใบสำคัญ) | คงเหลือ (เงินสด / เงินฝากธนาคาร / เงินฝากส่วนราชการ) | หมายเหตุ
    ท้ายแต่ละเดือน: รวมเดือนนี้ + รวมตั้งแต่ต้นปี */
-function fundModel(fid, p){
+/* ดูเฉพาะหมวดย่อยหนึ่ง (catId; '_none' = ไม่ระบุหมวด): แสดงเฉพาะรายการของหมวดนั้น + รวม · ไม่มีช่องคงเหลือ เพราะยอดยกมา/คงเหลือเก็บที่ระดับประเภทเงิน ไม่แยกหมวด */
+function fundCatModel(fid, p, catId){
+  const f = findIn('funds', fid), R = periodRange(p), none = catId === '_none';
+  const ok = i => i.fundId === fid && (none ? !catsOf(fid).some(c => c.id === i.catId) : i.catId === catId);
+  const rows = []; let tin = 0, tloan = 0, tvou = 0;
+  for(const t of txnsIn(R.start, R.end)){
+    if(t.kind === 'xfer') continue;
+    const amt = sum(t.items.filter(ok).map(i => i.amount)); if(!amt) continue;
+    const loan = t.kind === 'out' && t.payType === 'loan', rin = t.kind === 'in' ? amt : 0, ln = loan ? amt : 0, vou = t.kind === 'out' && !loan ? amt : 0;
+    tin += rin; tloan += ln; tvou += vou;
+    rows.push({c:[thDate(t.date), t.docNo||'', t.desc + (t.kind === 'out' && t.vendorId ? ` — ${vendorName(t.vendorId)}` : ''), z(rin), z(ln), z(vou), null, null, null, t.note||'']});
+  }
+  rows.push({c:['', '', `รวม ${rows.length} รายการ`, tin, tloan, tvou, null, null, null, `รับ − จ่าย ${fmt(tin - tloan - tvou)}`], cls:'total'});
+  const cname = none ? 'ไม่ระบุหมวด' : catName(catId);
+  return {
+    sheet:(f?.name||'ประเภทเงิน') + ' ' + cname, title:`ทะเบียนคุมเงินนอกงบประมาณ ${D.settings.school||''}`.trim(), sub:[`ประเภทเงิน ${f?.name||''}`, `หมวดย่อย ${cname}`, `ปีงบประมาณ ${D.fy}`, p === 'all' ? '' : R.label].filter(Boolean).join(' · '),
+    head:[[{t:'วันที่',rs:2},{t:'ที่เอกสาร',rs:2},{t:'รายการ',rs:2},{t:'รับ',rs:2},{t:'จ่าย',cs:2},{t:'คงเหลือ',cs:3},{t:'หมายเหตุ',rs:2}],
+          [{t:'ลูกหนี้'},{t:'ใบสำคัญ'},{t:'เงินสด'},{t:'เงินฝากธนาคาร'},{t:'เงินฝากส่วนราชการ'}]],
+    cols:[{w:11,k:'center'},{w:15,k:'center'},{w:42,k:'text'},{w:14,k:'money'},{w:13,k:'money'},{w:14,k:'money'},{w:13,k:'money'},{w:15,k:'money'},{w:14,k:'money'},{w:22,k:'text'}],
+    rows, sigs:SIG3(),
+  };
+}
+function fundModel(fid, p, catId){
   const f = findIn('funds', fid);
   if(isParent(fid)) return revModel(fid, p);
+  if(catId && catsOf(fid).length) return fundCatModel(fid, p, catId);
   const R = periodRange(p), FY = fyRange(D.fy);
   const b0 = balancesBefore(R.start), bal = fundSplit(b0.fa, fid);
   const pre = R.start > FY.start ? fundEvents(fid, FY.start, prevDayISO(R.start)) : [];
@@ -1100,7 +1123,7 @@ function exportXlsx(what){
   if(what === 'daily') sheets.push({name:'รายงานคงเหลือ', blocks:[dailyModel(V.dailyDate)]});
   if(what === 'dailymonth') monthDays(V.dailyDate).forEach(d => { const [y,mo,dd] = d.split('-').map(Number); sheets.push({name:`${dd} ${MONTHS[mo-1]}${String(y+543).slice(2)}`, blocks:[dailyModel(d)]}); });
   if(all || what === 'loan') sheets.push({name:'ทะเบียนเงินยืม', blocks:[loanModel(p)]});
-  if(what === 'fund') sheets.push({name:fundName(V.fundId), blocks:[fundModel(V.fundId, p)]});
+  if(what === 'fund') sheets.push({name:fundName(V.fundId), blocks:[fundModel(V.fundId, p, V.fundCat)]});
   if(all) accts().forEach(a => sheets.push({name:'บช ' + (a.name.match(/\(([^)]+)\)/)?.[1] || a.name), blocks:[acctModel(a.id, p)]}));
   if(what === 'bank') sheets.push({name:acctName(V.acctId), blocks:[acctModel(V.acctId, p)]});
   if(all || what === 'cheque') sheets.push({name:'ทะเบียนคุมเช็ค', blocks:[chequeModel(p)]});
@@ -1485,7 +1508,10 @@ const VIEWS = {
   },
   fund(){
     if(!findIn('funds', V.fundId)) V.fundId = funds()[0]?.id;
-    return repView([fundModel(V.fundId, V.period)], 'fund', `<div style="min-width:340px"><label>ประเภทเงิน</label><select data-v="fundId">${fundOptions(V.fundId, true)}</select></div>`);
+    const cs = catsOf(V.fundId);
+    if(!cs.length || (V.fundCat && V.fundCat !== '_none' && !cs.some(c => c.id === V.fundCat))) V.fundCat = '';
+    const catSel = cs.length ? `<div style="min-width:240px"><label>หมวดย่อย</label><select data-v="fundCat"><option value="">ทั้งหมด (พร้อมสรุปตามหมวด)</option>${cs.map(c => `<option value="${c.id}"${V.fundCat === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="_none"${V.fundCat === '_none' ? ' selected' : ''}>ไม่ระบุหมวด</option></select></div>` : '';
+    return repView([fundModel(V.fundId, V.period, V.fundCat)], 'fund', `<div style="min-width:340px"><label>ประเภทเงิน</label><select data-v="fundId">${fundOptions(V.fundId, true)}</select></div>${catSel}`);
   },
   daily(){
     const dates = [...new Set(fyTxns().map(t => t.date))];
@@ -1921,7 +1947,7 @@ document.addEventListener('change', e => {
   }
   if(el.id === 'dailyIn'){ const iso = parseBE(el.value); if(!iso) return alert('วันที่ไม่ถูกต้อง เช่น 8/11/2569'); V.dailyDate = iso; render(); return; }
   if(el.dataset.v === 'dailyDate'){ if(el.value) V.dailyDate = el.value; render(); return; }
-  if(el.dataset.v !== undefined && el.dataset.v !== 'search'){ V[el.dataset.v] = el.value; render(); return; }
+  if(el.dataset.v !== undefined && el.dataset.v !== 'search'){ V[el.dataset.v] = el.value; if(el.dataset.v === 'fundId') V.fundCat = ''; render(); return; }
   if(el.dataset.s !== undefined){ D.settings = {...D.settings, [el.dataset.s]:el.value.trim(), updatedAt:now()}; commit(); }
 });
 document.addEventListener('focusout', () => { if(S.pendingRender) setTimeout(() => { if(S.pendingRender && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')) render(); }, 50); });
