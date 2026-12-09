@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ทะเบียนคุมเงิน</title>
+<meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
+<meta name="app-version" content="4">
+<meta name="app-date" content="9 ธ.ค. 2569">
+<meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
+<style>
+:root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Leelawadee UI","Sarabun","Tahoma",sans-serif;font-size:15px;color:var(--ink);background:var(--bg)}
+header{background:var(--pri);color:#fff;padding:10px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:19px;margin:0;font-weight:600}
+header .school{opacity:.85}
+header select{width:auto;padding:2px 6px;font-weight:600}
+.sp{flex:1}
+.status{font-size:13px;padding:3px 10px;border-radius:12px;background:rgba(255,255,255,.15)}
+.status.ok{background:rgba(22,163,74,.45)}.status.err{background:rgba(220,38,38,.85)}.status.busy{background:rgba(234,179,8,.5)}
+.mach{font-size:13px;opacity:.8}
+nav{background:#fff;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;padding:0 12px}
+nav button{border:0;background:none;padding:11px 13px;font:inherit;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent}
+nav button:hover{color:var(--ink)}
+nav button.on{color:var(--pri);border-bottom-color:var(--acc);font-weight:600}
+main{padding:18px;max-width:1450px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+h2{font-size:18px;margin:0 0 10px;color:var(--pri)}
+h3{font-size:16px;margin:14px 0 8px}
+p{margin:6px 0}
+.mut{color:var(--mut);font-size:13px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
+input,select,textarea{font:inherit;padding:7px 9px;border:1px solid #c3cad5;border-radius:6px;background:#fff;width:100%;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:var(--acc)}
+input.money{text-align:right}
+.grid{display:grid;gap:12px;margin-bottom:12px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.span2{grid-column:span 2}.span3{grid-column:span 3}
+.btn{font:inherit;padding:7px 14px;border-radius:6px;border:1px solid #c3cad5;background:#fff;color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn:hover{background:#f3f4f6}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri:hover{background:#1d4ed8}
+.btn.big{padding:10px 22px;font-size:16px}
+.btn.sm{padding:3px 9px;font-size:13px}
+.btn.danger{color:var(--err);border-color:#fca5a5}
+header .btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)}
+.seg{display:inline-flex;border:1px solid #c3cad5;border-radius:8px;overflow:hidden;margin-bottom:14px}
+.seg button{font:inherit;border:0;background:#fff;padding:8px 18px;cursor:pointer;color:var(--mut)}
+.seg button+button{border-left:1px solid #c3cad5}
+.seg button.on{background:var(--pri);color:#fff;font-weight:600}
+.toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+.toolbar>div{min-width:200px}
+.tbl-wrap{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+table.rep{border-collapse:collapse;width:100%;font-size:14px}
+table.rep th{background:#e8eef7;font-weight:600;padding:6px 8px;border:1px solid var(--line);text-align:center;white-space:nowrap}
+table.rep td{padding:5px 8px;border:1px solid #e5e7eb;vertical-align:top}
+table.rep tbody tr:hover td{background:#f8fafc}
+.money{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.center{text-align:center;white-space:nowrap}
+tr.bf td,tr.sub td,tr.group td{font-weight:600;background:#f3f4f6}
+tr.total td{font-weight:700;background:#e5e7eb}
+td.neg{color:var(--err)}
+td.act{white-space:nowrap}
+.entry{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+@media(max-width:1050px){.entry{grid-template-columns:1fr}}
+table.items{width:100%;border-collapse:collapse;margin-bottom:6px}
+table.items td{padding:3px 4px}
+.pill{display:inline-block;padding:2px 9px;border-radius:10px;font-size:13px;background:#eef2ff;color:#3730a3;margin:2px 3px 2px 0}
+.k-in{color:var(--in);font-weight:600}.k-out{color:var(--out);font-weight:600}.k-xfer{color:#1d4ed8;font-weight:600}
+.banner{padding:10px 14px;border-radius:8px;margin-bottom:14px;border:1px solid}
+.banner.warn{background:#fffbeb;border-color:#fcd34d;color:#78350f}
+.banner.info{background:#eff6ff;border-color:#93c5fd;color:#1e3a8a}
+.banner.err{background:#fef2f2;border-color:#fca5a5;color:#7f1d1d}
+ul.checks{list-style:none;padding:0;margin:0}
+ul.checks li{padding:6px 10px;border-radius:6px;margin-bottom:5px}
+ul.checks li.ok{background:#f0fdf4;color:#14532d}ul.checks li.ok::before{content:"✓ ";font-weight:700}
+ul.checks li.warn{background:#fffbeb;color:#78350f}ul.checks li.warn::before{content:"! ";font-weight:700}
+ul.checks li.err{background:#fef2f2;color:#7f1d1d}ul.checks li.err::before{content:"✗ ";font-weight:700}
+.bal{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dashed #e5e7eb}
+.bal b{font-variant-numeric:tabular-nums}
+.recent{font-size:14px}
+.recent div{padding:6px 0;border-bottom:1px solid #f0f0f0;display:flex;gap:8px;align-items:center}
+.recent .d{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hint{font-size:13px;color:var(--mut);margin-top:3px;min-height:18px}
+.hint.bad{color:var(--err)}
+.welcome{max-width:720px;margin:30px auto}
+.welcome .btn{margin:6px 6px 6px 0}
+.subnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.subnav button{font:inherit;padding:6px 14px;border-radius:18px;border:1px solid #c3cad5;background:#fff;cursor:pointer}
+.subnav button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 18px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:90vw;display:none;z-index:9;white-space:pre-line}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.sigs{display:flex;flex-wrap:wrap;gap:6px 40px;justify-content:center;margin-top:14px;font-size:14px}
+.sigs .sigc{flex-basis:100%;text-align:center}.sigs .sigc.b{font-weight:700}
+.sigs .sigrow{flex-basis:100%;display:flex;justify-content:space-around;margin:18px 0 6px}.sigs .sigrow>div{text-align:center;line-height:1.7}
+.card.daily td{white-space:pre-wrap}.card.daily tr.rmk td:last-child{white-space:nowrap}
+.card.daily h2,.card.daily p.mut{text-align:center;color:inherit;font-weight:700;margin:2px 0}
+.sig{text-align:center;min-width:300px;padding:6px 0}
+.sigtext{flex-basis:100%;margin:8px 0 0}
+.credit{text-align:center;color:var(--mut);font-size:12px;padding:6px 18px 18px}
+@media print{
+  .card.pb{break-after:page}
+  header,nav,.toolbar,.no-print,#toast,.banner,.credit{display:none!important}
+  body{background:#fff;font-family:"TH Sarabun New","Sarabun",sans-serif;font-size:14pt}
+  main{padding:0;max-width:none}.card{border:0;padding:0;margin:0 0 12px;break-inside:auto}
+  .tbl-wrap{border:0;overflow:visible} table.rep{font-size:12pt} table.rep td,table.rep th{border-color:#000}
+  td.act,th.act{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+<script>
+'use strict';
+/* =========================================================================
+   ทะเบียนคุมเงิน — โปรแกรมการเงินโรงเรียน (ระยะที่ 1 + ปรับตามแบบฟอร์มจริงของโรงเรียน 8 ธ.ค. 2569)
+   ไฟล์เดียว ไม่มีไลบรารีภายนอก  ข้อมูลอยู่ที่ ข้อมูล/ledger-<ปีงบ>.json
+   จำนวนเงินเก็บเป็นสตางค์ (จำนวนเต็ม)  วันที่เก็บเป็น ISO ค.ศ. แสดงเป็น พ.ศ.
+   ========================================================================= */
+
+/* ---------- ยูทิลิตี ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const now = () => Date.now();
+const pad = n => String(n).padStart(2, '0');
+const sum = a => a.reduce((s, x) => s + (x || 0), 0);
+const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const MONTHS_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const FY_MONTHS = [10,11,12,1,2,3,4,5,6,7,8,9];
+const COLLS = ['funds','accounts','vendors','projects','signers','txns'];
+const LS_KEY = 'school-ledger-local', LS_MACHINE = 'school-ledger-machine';
+const hasFS = 'showDirectoryPicker' in window;
+
+function todayISO(){ const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function fyOf(iso){ const y = +iso.slice(0,4), m = +iso.slice(5,7); return y + 543 + (m >= 10 ? 1 : 0); }
+function thDate(iso){ if(!iso) return ''; const [y,m,d] = iso.split('-').map(Number); return `${d} ${MONTHS[m-1]} ${y+543}`; }
+function beOf(iso){ if(!iso) return ''; const [y,m,d] = iso.split('-').map(Number); return `${d}/${m}/${y+543}`; }
+function parseBE(s){
+  const m = String(s||'').trim().match(/^(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{2,4})$/);
+  if(!m) return null;
+  let d = +m[1], mo = +m[2], y = +m[3];
+  if(y < 100) y += 2500;
+  if(y > 2400) y -= 543;
+  const dt = new Date(y, mo-1, d);
+  if(dt.getFullYear() !== y || dt.getMonth() !== mo-1 || dt.getDate() !== d) return null;
+  return `${y}-${pad(mo)}-${pad(d)}`;
+}
+function nextDayISO(iso){ const [y,m,d] = iso.split('-').map(Number); const t = new Date(y, m-1, d+1); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; }
+// ทุกวันของเดือนที่ iso อยู่ (รวมวันหยุด) — ถ้าเป็นเดือนปัจจุบันหยุดที่วันนี้
+function monthDays(iso){
+  const [y,m] = iso.split('-').map(Number), last = new Date(y, m, 0).getDate(), today = todayISO(), out = [];
+  for(let d = 1; d <= last; d++){ const s = `${y}-${pad(m)}-${pad(d)}`; if(s > today && out.length) break; out.push(s); }
+  return out;
+}
+function prevDayISO(iso){ const [y,m,d] = iso.split('-').map(Number); const t = new Date(y, m-1, d-1); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; }
+function parseMoney(s){
+  if(typeof s === 'number') return Math.round(s*100);
+  s = String(s ?? '').replace(/[,\s฿]/g,'').replace(/บาท$/,'');
+  if(s === '') return 0;
+  const n = Number(s);
+  return isFinite(n) ? Math.round(n*100) : NaN;
+}
+const NF = new Intl.NumberFormat('th-TH', {minimumFractionDigits:2, maximumFractionDigits:2});
+const fmt = st => (st == null || st === '') ? '' : NF.format(st/100);
+const plainMoney = st => st ? (st/100).toFixed(2) : '';
+
+/* ---------- ปีงบประมาณ ---------- */
+function fyRange(fy){ const y0 = fy - 544; return {start:`${y0}-10-01`, end:`${y0+1}-09-30`, label:`ปีงบประมาณ ${fy}`}; }
+function monthRange(fy, i){
+  const mo = FY_MONTHS[i], y = i < 3 ? fy - 544 : fy - 543;
+  const last = new Date(y, mo, 0).getDate();
+  return {start:`${y}-${pad(mo)}-01`, end:`${y}-${pad(mo)}-${pad(last)}`, label:`${MONTHS_FULL[mo-1]} ${y+543}`};
+}
+const periodRange = p => p === 'all' ? fyRange(D.fy) : monthRange(D.fy, +p);
+const monthLabel = ym => { const [y,m] = ym.split('-').map(Number); return `${MONTHS_FULL[m-1]} ${y+543}`; };
+
+/* ---------- ข้อมูล ---------- */
+let D = null;
+/* หมวดของเงินในสมุดเงินสด (คอลัมน์ตามแบบที่โรงเรียนใช้) */
+const CATS = [['budget','เงินงบประมาณ'],['land','เงินรายได้แผ่นดิน'],['off','เงินนอกงบประมาณ']];
+const CAT_NAME = Object.fromEntries(CATS);
+const AKIND = {cash:'เงินสด', bank:'เงินฝากธนาคาร', gov:'เงินฝากส่วนราชการ'};
+/* ผังประเภทเงินและสมุดบัญชีตามไฟล์ Excel เดิมของโรงเรียน (ไฟล์เดิม/สรุปไฟล์เดิม.md)
+   ไฟล์นี้เผยแพร่บน GitHub (ใครก็เปิดดูได้) จึงไม่เก็บยอดเงินจริง/ชื่อบุคคล — ยอดยกมาจริงอยู่ในไฟล์ข้อมูล ledger-<ปีงบ>.json
+   ของแต่ละเครื่องเท่านั้น (ชุดตั้งต้นนี้ยอดยกมาเป็น 0 ให้กรอกเองที่ ข้อมูลหลัก) */
+const PRESET_ACCTS = [
+  // id, kind, name, bf (บาท), ลงสมุดเงินสด
+  ['cash','cash','เงินสด',0,1],
+  ['b_sub','bank','โรงเรียนโคกกะเทียมวิทยาลัย (เงินอุดหนุนรายหัว)',0,1],
+  ['b_rev','bank','โรงเรียนโคกกะเทียมวิทยาลัย (เงินรายได้สถานศึกษา)',0,1],
+  ['b_fix','bank','เงินรายได้สถานศึกษาฝากประจำ',0,1],
+  ['b_petch','bank','ทุนเพ็ชรประไพ',0,1],
+  ['b_malai','bank','“ทุนมาลัยรามา” โรงเรียนโคกกะเทียมวิทยาลัย',0,1],
+  ['b_lunch','bank','เงินโครงการอาหารกลางวัน',0,1],
+  ['b_lunch2','bank','โครงการอาหารกลางวัน “ทุน ร.อ.ปราโมทย์ พุ่ม”',0,1],
+  ['b_red','bank','เงินบำรุงยุวกาชาด',0,1],
+  ['b_scout','bank','เงินบำรุงลูกเสือ',0,1],
+  ['b_health','bank','เงินอุดหนุนบริการสุขภาพนักเรียน',0,1],
+  ['b_kys','bank','บัญชีค่าใช้จ่าย โรงเรียนโคกกะเทียมวิทยาลัย (กยศ.)',0,1],
+  ['b_sor','bank','เงินโครงการ สอร.',0,1],
+  ['b_kss','bank','เงิน กสศ.',0,1],
+  ['g_bond','gov','สมุดคู่ฝากส่วนราชการผู้เบิก (ประกันสัญญา)',0,1],
+  ['g_spm','gov','ฝากเงินรายได้สถานศึกษา (สพม.ลพบุรี)',0,0],
+];
+/* รายงานคงเหลือประจำวันตามแบบฟอร์มจริงของครู (ใบ 31 ต.ค. 2569)
+   id: [ลำดับ, ไม่นับเล่มสมุดคู่ฝาก, แจกยอดประเภทเงินในช่องหมายเหตุ, ชื่อในรายงาน (ถ้าต่างจากชื่อสมุด)] */
+const RPT_PRESET = {
+  b_petch:[1], b_red:[2], b_lunch2:[3], b_lunch:[4], b_scout:[5], b_malai:[6],
+  b_health:[7,'','','เงินอุดหนุนบริการสุขภาพนักเรียนโรงเรียนโคกกะเทียมวิทยาลัย'], b_kys:[8],
+  b_fix:[9,'','','เงินรายได้สถานศึกษาฝากประจำ โรงเรียนโคกกะเทียมวิทยาลัย'], b_sub:[10,'','1'],
+  b_rev:[11], b_sor:[12,'1'], b_kss:[13], g_bond:[14,'1'], g_spm:[15,'1'],
+};
+const rptFields = (id, order) => { const p = RPT_PRESET[id]; return p ? {rptOrder:String(p[0]), rptNoCount:p[1]||'', rptSplit:p[2]||'', rptName:p[3]||''} : {rptOrder:String(100 + (order||0)), rptNoCount:'', rptSplit:'', rptName:''}; };
+/* ชื่อประเภทเงินที่ใช้ในช่องหมายเหตุของรายงานประจำวัน (ตามแบบฟอร์มจริง) */
+const RPT_FUND = {f_head:'เงินอุดหนุนรายหัว', f_book:'เงินโครงการเรียนฟรี 15 ปี (หนังสือ)', f_act:'เงินโครงการเรียนฟรี 15 ปี (กิจกรรม)',
+  f_uni:'เงินโครงการเรียนฟรี 15 ปี (เครื่องแบบ)', f_equip:'เงินโครงการเรียนฟรี 15 ปี (อุปกรณ์)', f_poor:'เงินปัจจัยพื้นฐานสำหรับนักเรียน'};
+/* ชื่อกรรมการเก็บรักษาเงินในรายงานประจำวัน มาจาก ข้อมูลหลัก > ผู้ลงนาม (หน้าที่ “กรรมการเก็บรักษาเงิน”)
+   ถ้ายังไม่ได้ตั้ง จะเว้นช่องว่าง 3 ช่อง (ไม่ใส่ชื่อบุคคลในโค้ด เพราะไฟล์นี้เผยแพร่สาธารณะ) */
+const PRESET_FUNDS = [
+  // id, group, name, cat, acctId, bf (บาท), parentId
+  ['f_head','เงินอุดหนุน','ค่าจัดการเรียนการสอน (รายหัว)','off','b_sub',0],
+  ['f_book','เงินอุดหนุน','เรียนฟรี 15 ปี ค่าหนังสือเรียน','off','b_sub',0],
+  ['f_act','เงินอุดหนุน','เรียนฟรี 15 ปี ค่ากิจกรรมพัฒนาคุณภาพผู้เรียน','off','b_sub',0],
+  ['f_uni','เงินอุดหนุน','เรียนฟรี 15 ปี ค่าเครื่องแบบนักเรียน','off','b_sub',0],
+  ['f_equip','เงินอุดหนุน','เรียนฟรี 15 ปี ค่าอุปกรณ์การเรียน','off','b_sub',0],
+  ['f_poor','เงินอุดหนุน','ปัจจัยพื้นฐานนักเรียนยากจน','off','b_sub',0],
+  ['f_kss','เงินอุดหนุน','ปัจจัยพื้นฐานยากจนพิเศษ (กสศ.)','off','b_kss',0],
+  ['f_health','เงินอุดหนุน','โครงการบริการสุขภาพนักเรียน','off','b_health',0],
+  ['f_sor','เงินอุดหนุน','เงินโครงการ สอร.','off','b_sor',0],
+  ['f_rev','เงินรายได้สถานศึกษา','เงินรายได้สถานศึกษา','off','b_rev',0],
+  ['r_misc','เงินรายได้สถานศึกษา','รายได้อื่น/เบ็ดเตล็ด','off','b_rev',0,'f_rev'],
+  ['r_sci','เงินรายได้สถานศึกษา','บำรุงการศึกษา ห้องเรียนพิเศษวิทย์','off','b_rev',0,'f_rev'],
+  ['r_eng','เงินรายได้สถานศึกษา','จ้างครูอังกฤษ','off','b_rev',0,'f_rev'],
+  ['r_chn','เงินรายได้สถานศึกษา','จ้างครูภาษาจีน','off','b_rev',0,'f_rev'],
+  ['r_staff','เงินรายได้สถานศึกษา','ค่าจ้างบุคลากรปฏิบัติงาน','off','b_rev',0,'f_rev'],
+  ['r_skill','เงินรายได้สถานศึกษา','ค่าพัฒนาทักษะ','off','b_rev',0,'f_rev'],
+  ['r_expert','เงินรายได้สถานศึกษา','ค่าจ้างครูเชี่ยวชาญ','off','b_rev',0,'f_rev'],
+  ['r_util','เงินรายได้สถานศึกษา','ค่าสาธารณูปโภค','off','b_rev',0,'f_rev'],
+  ['f_fix','เงินรายได้สถานศึกษา','เงินรายได้สถานศึกษา (ฝากประจำ)','off','b_fix',0],
+  ['f_spm','เงินรายได้สถานศึกษา','เงินรายได้สถานศึกษา (ฝาก สพม.ลพบุรี)','off','g_spm',0],
+  ['f_petch','เงินบริจาคมีวัตถุประสงค์','ทุนเพ็ชรประไพ','off','b_petch',0],
+  ['f_malai','เงินบริจาคมีวัตถุประสงค์','ทุนมาลัยรามา','off','b_malai',0],
+  ['f_lunch','เงินบริจาคมีวัตถุประสงค์','โครงการอาหารกลางวัน','off','b_lunch',0],
+  ['f_lunch2','เงินบริจาคมีวัตถุประสงค์','โครงการอาหารกลางวัน (ทุน ร.อ.ปราโมทย์ พุ่ม)','off','b_lunch2',0],
+  ['f_red','เงินบำรุง','เงินบำรุงยุวกาชาด','off','b_red',0],
+  ['f_scout','เงินบำรุง','เงินบำรุงลูกเสือ','off','b_scout',0],
+  ['f_kys','เงินนอกงบประมาณอื่น','เงินกองทุนกู้ยืมเพื่อการศึกษา (คชจ.)','off','b_kys',0],
+  ['f_bond','เงินนอกงบประมาณอื่น','เงินประกันสัญญา','off','g_bond',0],
+  ['f_tax','เงินนอกงบประมาณอื่น','เงินภาษีหัก ณ ที่จ่าย','off','b_sub',0],
+  ['f_land','เงินรายได้แผ่นดิน','เงินรายได้แผ่นดิน','land','b_sub',0],
+  ['f_int','เงินรายได้แผ่นดิน','ดอกเบี้ยเงินฝากธนาคาร (รอนำส่ง)','land','b_sub',0],
+];
+function defaultData(fy){
+  const t = now(), st = b => Math.round(b*100);   // ชุดตั้งต้นยอดยกมาเป็น 0 ทั้งหมด (ดูหมายเหตุที่ PRESET_ACCTS)
+  return {
+    schema: 2, fy,
+    settings: {school:'โรงเรียนโคกกะเทียมวิทยาลัย', office:'อำเภอเมือง จังหวัดลพบุรี', payPrefix:'บค', updatedAt:t},
+    meta: {},
+    funds: PRESET_FUNDS.map(([id, group, name, cat, acctId, bf, parentId], i) => ({id, group, name, cat, acctId, parentId:parentId||'', bf:st(bf), order:i+1, updatedAt:t})),
+    accounts: PRESET_ACCTS.map(([id, kind, name, bf, inCash], i) => ({id, kind, name, bank:'', number:'', bf:st(bf), noCash: inCash ? '' : '1', order:i, ...rptFields(id, i), updatedAt:t})),
+    vendors: [], projects: [], signers: [], txns: [], deleted: {},
+  };
+}
+function normalize(d){
+  d.schema = d.schema || 1; d.fy = +d.fy;
+  for(const c of COLLS) d[c] = Array.isArray(d[c]) ? d[c] : [];
+  d.deleted = d.deleted || {}; d.settings = d.settings || {school:'', updatedAt:0}; d.meta = d.meta || {};
+  for(const t of d.txns){
+    t.items = t.items || [];
+    if(t.kind === 'xfer' && !t.items.length && t.amount) t.items = [{fundId:'', amount:t.amount}];   // ข้อมูลรุ่นแรก: โอนไม่ระบุประเภทเงิน
+  }
+  for(const f of d.funds){
+    if(!f.cat) f.cat = /แผ่นดิน|รอนำส่ง/.test((f.group||'') + (f.name||'')) ? 'land' : 'off';
+    f.parentId = f.parentId || ''; f.acctId = f.acctId || '';
+  }
+  if(!d.accounts.some(a => a.id === 'cash')) d.accounts.unshift({id:'cash', kind:'cash', name:'เงินสด', bf:0, order:0, updatedAt:0});
+  for(const a of d.accounts) if(a.rptOrder === undefined) Object.assign(a, rptFields(a.id, a.order));   // ไฟล์ก่อนมีตั้งค่ารายงานประจำวัน
+  d.schema = 2;
+  return d;
+}
+/* รวมข้อมูลสองชุด (ของเครื่องนี้กับไฟล์ที่เครื่องอื่นแก้) ตาม id + updatedAt และ tombstone */
+function mergeData(local, remote){
+  const deleted = {...(remote.deleted||{})};
+  for(const [k,v] of Object.entries(local.deleted||{})) deleted[k] = Math.max(v, deleted[k]||0);
+  const res = {...local, deleted};
+  res.settings = (remote.settings?.updatedAt||0) > (local.settings?.updatedAt||0) ? remote.settings : local.settings;
+  for(const c of COLLS){
+    const map = new Map();
+    for(const r of [...(remote[c]||[]), ...(local[c]||[])]){
+      const ex = map.get(r.id);
+      if(!ex || (r.updatedAt||0) >= (ex.updatedAt||0)) map.set(r.id, r);
+    }
+    res[c] = [...map.values()].filter(r => !(r.id in deleted && deleted[r.id] >= (r.updatedAt||0)));
+  }
+  return normalize(res);
+}
+
+const byOrder = (a,b) => (a.order??0) - (b.order??0);
+const funds = () => D.funds.slice().sort(byOrder);
+const isParent = id => D.funds.some(f => f.parentId === id);
+const leafFunds = () => funds().filter(f => !isParent(f.id));          // ประเภทเงินที่ลงรายการได้ (ไม่ใช่หัวหมวด)
+const childFunds = pid => funds().filter(f => f.parentId === pid);
+const accts = () => D.accounts.slice().sort(byOrder);
+const banks = () => accts().filter(a => a.kind !== 'cash');          // บัญชีธนาคาร + เงินฝากส่วนราชการ
+const inCashBook = id => { const a = D.accounts.find(x => x.id === id); return !!a && !a.noCash; };
+const findIn = (c, id) => D[c].find(x => x.id === id);
+const fundName = id => findIn('funds', id)?.name || '(ไม่พบประเภทเงิน)';
+const acctName = id => findIn('accounts', id)?.name || '(ไม่พบบัญชี)';
+const vendorName = id => findIn('vendors', id)?.name || '';
+
+function upsert(c, rec){
+  rec.updatedAt = now();
+  const i = D[c].findIndex(x => x.id === rec.id);
+  if(i >= 0) D[c][i] = rec; else D[c].push(rec);
+}
+function removeRec(c, id){ D[c] = D[c].filter(x => x.id !== id); D.deleted[id] = now(); }
+
+/* ---------- การคำนวณ ---------- */
+const txnTotal = t => t.kind === 'xfer' && !t.items.length ? (t.amount||0) : sum(t.items.map(i => i.amount));
+/* ยอดของ (ประเภทเงิน × บัญชี) — ใช้แยกคงเหลือ เงินสด / เงินฝากธนาคาร / เงินฝากส่วนราชการ ในทะเบียนแยกประเภท */
+function faDelta(t){
+  const m = {}, add = (f, a, v) => { const k = f + '|' + a; m[k] = (m[k]||0) + v; };
+  if(t.kind === 'xfer') for(const it of t.items){ add(it.fundId, t.fromId, -it.amount); add(it.fundId, t.toId, it.amount); }
+  else for(const it of t.items) add(it.fundId, t.accountId, t.kind === 'in' ? it.amount : -it.amount);
+  return m;
+}
+function acctDelta(t){
+  const m = {};
+  if(t.kind === 'xfer'){ const a = txnTotal(t); m[t.fromId] = (m[t.fromId]||0) - a; m[t.toId] = (m[t.toId]||0) + a; }
+  else m[t.accountId] = t.kind === 'in' ? txnTotal(t) : -txnTotal(t);
+  return m;
+}
+function fundDelta(t){
+  const m = {};
+  if(t.kind !== 'xfer') for(const it of t.items) m[it.fundId] = (m[it.fundId]||0) + (t.kind === 'in' ? it.amount : -it.amount);
+  return m;
+}
+const txnCmp = (a,b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.createdAt||0) - (b.createdAt||0);
+function fyTxns(){ const r = fyRange(D.fy); return D.txns.filter(t => t.date >= r.start && t.date <= r.end).sort(txnCmp); }
+function txnsIn(start, end){ return fyTxns().filter(t => t.date >= start && t.date <= end); }
+function balancesBefore(date, exceptId){
+  const acct = {}, fund = {}, fa = {};
+  for(const a of D.accounts) acct[a.id] = a.bf||0;
+  for(const f of D.funds){ fund[f.id] = f.bf||0; if(f.bf){ const k = f.id + '|' + (f.acctId||''); fa[k] = (fa[k]||0) + f.bf; } }
+  for(const t of fyTxns()){
+    if(t.date >= date || t.id === exceptId) continue;
+    for(const [k,v] of Object.entries(acctDelta(t))) acct[k] = (acct[k]||0) + v;
+    for(const [k,v] of Object.entries(fundDelta(t))) fund[k] = (fund[k]||0) + v;
+    for(const [k,v] of Object.entries(faDelta(t))) fa[k] = (fa[k]||0) + v;
+  }
+  return {acct, fund, fa};
+}
+/* คงเหลือของประเภทเงินหนึ่ง แยกตามชนิดบัญชี (cash / bank / gov) */
+function fundSplit(fa, fid){
+  const r = {cash:0, bank:0, gov:0};
+  for(const [k, v] of Object.entries(fa)){
+    const [f, a] = k.split('|'); if(f !== fid || !v) continue;
+    const kind = findIn('accounts', a)?.kind || 'bank'; r[kind] = (r[kind]||0) + v;
+  }
+  return r;
+}
+/* เลขเอกสาร
+   รับ  = ใบเสร็จจริง  บร<เล่ม>/<เลขที่>  เช่น บร29ก30830/1  หรือหลายใบในบรรทัดเดียว บร29ก30830/2-7
+   จ่าย = บค.<n>/<ปีงบ>  (เปลี่ยนคำนำหน้าได้ที่ ไฟล์ / ตั้งค่า) */
+const payPrefix = () => (D.settings.payPrefix || 'บค').trim();
+function rcptParse(s){
+  const m = String(s||'').replace(/\s+/g, '').match(/^บร([^./][^/]*)\/(\d+)(?:-(\d+))?$/);
+  return m ? {book:m[1], from:+m[2], to:+(m[3]||m[2])} : null;
+}
+function docParse(s, prefix){
+  const m = String(s||'').match(/^(\D+?)\s*\.?\s*(\d+)\s*\/\s*(\d{4})$/);
+  return m && m[1].trim() === prefix ? {n:+m[2], fy:+m[3]} : null;
+}
+function vParse(s){ const m = String(s||'').match(/^(\d+)\s*\/\s*(\d{4})$/); return m ? {n:+m[1], fy:+m[2]} : null; }
+function nextDoc(prefix, fy, exceptId){
+  let mx = 0;
+  for(const t of D.txns){ if(t.id === exceptId) continue; const x = docParse(t.docNo, prefix); if(x && x.fy === fy) mx = Math.max(mx, x.n); }
+  return `${prefix}.${mx+1}/${fy}`;
+}
+function rcptBooks(){
+  const last = {}; // เล่ม -> วันที่ใช้ล่าสุด
+  for(const t of D.txns){ const r = t.kind === 'in' && rcptParse(t.docNo); if(r && (!last[r.book] || (t.updatedAt||0) > last[r.book])) last[r.book] = t.updatedAt||0; }
+  return Object.keys(last).sort((a, b) => last[b] - last[a]);
+}
+function nextRcptNo(book, exceptId){
+  let mx = 0; book = String(book||'').replace(/\s+/g, '');
+  for(const t of D.txns){ if(t.id === exceptId || t.kind !== 'in') continue; const r = rcptParse(t.docNo); if(r && r.book === book) mx = Math.max(mx, r.to); }
+  return String(mx + 1);
+}
+const rcptDoc = (book, no) => { book = String(book||'').replace(/\s+/g, ''); no = String(no||'').replace(/\s+/g, ''); return book ? `บร${book}/${no}` : no; };
+function nextVoucher(fy, exceptId){
+  let mx = 0;
+  for(const t of D.txns){ if(t.id === exceptId) continue; const x = vParse(t.voucherNo); if(x && x.fy === fy) mx = Math.max(mx, x.n); }
+  return `${mx+1}/${fy}`;
+}
+function fundLabel(t){
+  if(t.kind === 'xfer') return `${acctName(t.fromId)} → ${acctName(t.toId)}`;
+  return t.items.map(i => fundName(i.fundId)).join(' + ');
+}
+function subOf(p, extra){ return [D.settings.school, `ปีงบประมาณ ${D.fy}`, p === 'all' ? '' : periodRange(p).label, extra].filter(Boolean).join(' · '); }
+const z = v => v ? v : null;
+
+/* ---------- รายงาน (model เดียว ใช้ทั้งแสดงบนจอและส่งออก Excel) ---------- */
+/* ผู้ลงนามท้ายทะเบียน ตามหน้าที่ใน ข้อมูลหลัก / ผู้ลงนาม */
+const signerOf = role => D.signers.find(s => s.role === role)?.name || '';
+const SIG3 = () => [['ผู้ลงบัญชี', signerOf('ผู้ลงบัญชี')], ['ผู้ตรวจสอบ', signerOf('ผู้ตรวจสอบ')], ['ผู้อำนวยการโรงเรียน', signerOf('ผู้อำนวยการโรงเรียน')]];
+function thDateFull(iso){ const [y,m,d] = iso.split('-').map(Number); return `${d} ${MONTHS_FULL[m-1]} พ.ศ. ${y+543}`; }
+const catOfFund = id => findIn('funds', id)?.cat || 'off';
+
+/* สมุดเงินสด ตามแบบของโรงเรียน: หน้าละหนึ่งวัน ซ้ายรับ ขวาจ่าย
+   คอลัมน์ เงินสด (ยอดรวม) | เงินงบประมาณ | เงินรายได้แผ่นดิน | เงินนอกงบประมาณ
+   ไม่รวมบัญชีที่ตั้งว่า "ไม่ลงสมุดเงินสด" และไม่แสดงการโอนระหว่างบัญชีที่ลงสมุดเงินสดด้วยกัน */
+function cashSides(t){
+  const inc = [], out = [];   // [{amount, cat}]
+  if(t.kind === 'xfer'){
+    const a = inCashBook(t.fromId), b = inCashBook(t.toId);
+    if(a === b) return {inc, out};
+    for(const it of t.items) (b ? inc : out).push({amount:it.amount, cat:catOfFund(it.fundId)});
+  } else if(inCashBook(t.accountId)) for(const it of t.items) (t.kind === 'in' ? inc : out).push({amount:it.amount, cat:catOfFund(it.fundId)});
+  return {inc, out};
+}
+function cashBal(date){
+  const b = balancesBefore(date), c = {budget:0, land:0, off:0};
+  for(const [k, v] of Object.entries(b.fa)){ const [f, a] = k.split('|'); if(v && inCashBook(a)) c[catOfFund(f)] += v; }
+  // ส่วนที่ไม่ได้ระบุประเภทเงิน (ข้อมูลรุ่นแรก) นับเป็นนอกงบประมาณ
+  const tot = sum(D.accounts.filter(a => !a.noCash).map(a => b.acct[a.id]||0));
+  c.off += tot - (c.budget + c.land + c.off);
+  // เงินยืมที่ยังไม่ส่งใช้ ไม่หักจากสมุดเงินสด (ตามแบบของครูบัญชี: "ไม่หัก แต่ใส่ไว้") — หักวันที่ส่งใช้
+  for(const t of D.txns) if(cashLoan(t) && t.date < date && !(t.loanCleared && (t.loanClearedDate||'') < date))
+    for(const it of t.items) c[catOfFund(it.fundId)] += it.amount;
+  return c;
+}
+const cashLoan = t => t.kind === 'out' && t.payType === 'loan' && inCashBook(t.accountId);
+function cashModels(p){
+  const R = periodRange(p), days = new Map();
+  const put = (d, x) => (days.get(d) || days.set(d, []).get(d)).push(x);
+  for(const t of txnsIn(R.start, R.end)){ const s = cashSides(t); if(s.inc.length || s.out.length) put(t.date, [t, s]); }
+  // วันส่งใช้เงินยืม: หักยอดจากสมุดเงินสดวันนั้น
+  for(const t of D.txns) if(cashLoan(t) && t.loanCleared && t.loanClearedDate >= R.start && t.loanClearedDate <= R.end)
+    put(t.loanClearedDate, [t, {inc:[], out:t.items.map(it => ({amount:it.amount, cat:catOfFund(it.fundId)})), clear:true}]);
+  if(days.size) for(const k of [...days.keys()].sort()){ const v = days.get(k); days.delete(k); days.set(k, v); }
+  const cols = [{w:11,k:'center'},{w:15,k:'center'},{w:34,k:'text'},{w:14,k:'money'},{w:12,k:'money'},{w:12,k:'money'},{w:14,k:'money'},
+                {w:11,k:'center'},{w:15,k:'center'},{w:34,k:'text'},{w:14,k:'money'},{w:12,k:'money'},{w:12,k:'money'},{w:14,k:'money'}];
+  const head = [[{t:'วันที่',rs:2},{t:'ที่เอกสาร',rs:2},{t:'รายการรับ',rs:2},{t:'เดบิต'},{t:'เครดิต',cs:3},{t:'วันที่',rs:2},{t:'ที่เอกสาร',rs:2},{t:'รายการจ่าย',rs:2},{t:'เครดิต'},{t:'เดบิต',cs:3}],
+                [{t:'เงินสด'},{t:'เงินงบประมาณ'},{t:'เงินรายได้แผ่นดิน'},{t:'เงินนอกงบประมาณ'},{t:'เงินสด'},{t:'เงินงบประมาณ'},{t:'เงินรายได้แผ่นดิน'},{t:'เงินนอกงบประมาณ'}]];
+  const v4 = c => [c.budget + c.land + c.off, c.budget, c.land, c.off];
+  const split = list => { const c = {budget:0, land:0, off:0}; for(const x of list) c[x.cat] += x.amount; return c; };
+  const blocks = [];
+  const dates = [...days.keys()];
+  if(!dates.length) dates.push(null);
+  for(const d of dates){
+    const bf = cashBal(d || R.start), list = d ? days.get(d) : [];
+    const L = [], Rr = [];
+    for(const [t, s] of list){
+      const di = thDate(s.clear ? t.loanClearedDate : t.date);
+      if(s.inc.length){ const c = split(s.inc); L.push([di, t.docNo||'', t.desc, ...v4(c).map(z)]); }
+      if(s.out.length){
+        const c = split(s.out), who = t.vendorId ? ` — ${vendorName(t.vendorId)}` : '';
+        if(s.clear) Rr.push([di, t.docNo||'', `ส่งใช้เงินยืม${who}`, ...v4(c).map(z)]);
+        else if(cashLoan(t)) Rr.push([di, t.docNo||'', `${t.desc}${who} (ยืม ยังไม่หักยอด)`, ...v4(c).map(z)]);
+        else Rr.push([di, t.docNo||'', t.desc + who, ...v4(c).map(z)]);
+      }
+    }
+    const ci = split(list.flatMap(([, s]) => s.inc)), co = split(list.flatMap(([t, s]) => s.clear || !cashLoan(t) ? s.out : []));
+    const lt = {budget:bf.budget + ci.budget, land:bf.land + ci.land, off:bf.off + ci.off};
+    const end = {budget:lt.budget - co.budget, land:lt.land - co.land, off:lt.off - co.off};
+    const rows = [];
+    const blank7 = ['','','',null,null,null,null];
+    rows.push({c:[d ? thDate(d) : '', '', 'ยอดยกมา', ...v4(bf), ...blank7], cls:'bf'});
+    const n = Math.max(L.length, Rr.length);
+    for(let i = 0; i < n; i++) rows.push({c:[...(L[i] || blank7), ...(Rr[i] || blank7)]});
+    rows.push({c:['', '', 'รวมรับ', ...v4(lt), '', '', 'รวมจ่าย', ...v4(co)], cls:'sub'});
+    rows.push({c:[...blank7, '', '', 'ยอดยกไป', ...v4(end)], cls:'sub'});
+    rows.push({c:['', '', 'รวมทั้งสิ้น', ...v4(lt), '', '', 'รวมทั้งสิ้น', ...v4({budget:co.budget + end.budget, land:co.land + end.land, off:co.off + end.off})], cls:'total'});
+    blocks.push({sheet:'สมุดเงินสด', title:'สมุดเงินสด', sub:[D.settings.school, d ? 'วันที่ ' + thDateFull(d) : R.label + ' (ไม่มีรายการ)'].filter(Boolean).join(' · '),
+      head, cols, rows, sigs:SIG3(), pageBreak:true});
+  }
+  return blocks;
+}
+/* สมุดเงินสดแบบสรุป แยกเงินสดในมือ / เงินฝาก (แบบเดิมของโปรแกรม) */
+function cashSplitModel(p){
+  const R = periodRange(p), bk = new Set(banks().map(a => a.id));
+  const b0 = balancesBefore(R.start);
+  let cash = b0.acct.cash||0, bank = sum([...bk].map(id => b0.acct[id]));
+  const rows = [{c:['','','ยอดยกมา','',null,null,null,null,cash,bank,cash+bank], cls:'bf'}];
+  let mk = null, ms = [0,0,0,0]; const tot = [0,0,0,0];
+  const flush = () => { if(mk && p === 'all') rows.push({c:['','',`รวมเดือน${monthLabel(mk)}`,'',...ms.map(z),cash,bank,cash+bank], cls:'sub'}); ms = [0,0,0,0]; };
+  for(const t of txnsIn(R.start, R.end)){
+    const k = t.date.slice(0,7); if(k !== mk){ flush(); mk = k; }
+    let ci=0, bi=0, co=0, bo=0;
+    for(const [id,v] of Object.entries(acctDelta(t))){
+      if(id === 'cash'){ if(v > 0) ci += v; else co -= v; }
+      else if(bk.has(id)){ if(v > 0) bi += v; else bo -= v; }
+    }
+    cash += ci - co; bank += bi - bo;
+    [ci,bi,co,bo].forEach((v,i) => { ms[i] += v; tot[i] += v; });
+    rows.push({c:[thDate(t.date), t.docNo||'', t.desc, fundLabel(t), z(ci), z(bi), z(co), z(bo), cash, bank, cash+bank]});
+  }
+  flush();
+  rows.push({c:['','', p === 'all' ? 'รวมทั้งปีงบประมาณ' : 'รวม','',...tot.map(z),cash,bank,cash+bank], cls:'total'});
+  return {
+    sheet:'เงินสด-เงินฝาก', title:'สรุปรับ-จ่าย แยกเงินสด / เงินฝาก', sub:subOf(p),
+    head:[[{t:'วันที่',rs:2},{t:'ที่เอกสาร',rs:2},{t:'รายการ',rs:2},{t:'ประเภทเงิน',rs:2},{t:'รับ',cs:2},{t:'จ่าย',cs:2},{t:'คงเหลือ',cs:3}],
+          [{t:'เงินสด'},{t:'เงินฝากธนาคาร'},{t:'เงินสด'},{t:'เงินฝากธนาคาร'},{t:'เงินสด'},{t:'เงินฝากธนาคาร'},{t:'รวม'}]],
+    cols:[{w:12,k:'center'},{w:13,k:'center'},{w:42,k:'text'},{w:30,k:'text'},{w:13,k:'money'},{w:13,k:'money'},{w:13,k:'money'},{w:13,k:'money'},{w:14,k:'money'},{w:14,k:'money'},{w:14,k:'money'}],
+    rows,
+  };
+}
+/* เหตุการณ์ของประเภทเงินหนึ่งในทะเบียนแยกประเภท: รายการรับ-จ่าย-โอน + การส่งใช้เงินยืม (ย้ายจากลูกหนี้ไปใบสำคัญ) */
+function fundEvents(fid, start, end){
+  const ev = [];
+  for(const t of fyTxns()){
+    const mine = t.items.filter(i => i.fundId === fid), amt = sum(mine.map(i => i.amount));
+    if(amt && t.date >= start && t.date <= end){
+      const fa = {}; for(const [k, v] of Object.entries(faDelta(t))) if(k.startsWith(fid + '|')) fa[k] = v;
+      const loan = t.kind === 'out' && t.payType === 'loan';
+      ev.push({date:t.date, ord:t.createdAt||0, doc:t.docNo||'', desc:t.desc + (t.kind === 'out' && t.vendorId ? ` — ${vendorName(t.vendorId)}` : ''), note:t.note||'',
+        rin: t.kind === 'in' ? amt : 0, loan: loan ? amt : 0, vou: t.kind === 'out' && !loan ? amt : 0, fa});
+    }
+    if(amt && t.kind === 'out' && t.payType === 'loan' && t.loanCleared && t.loanClearedDate >= start && t.loanClearedDate <= end)
+      ev.push({date:t.loanClearedDate, ord:(t.createdAt||0) + 0.5, doc:t.docNo||'', desc:`ส่งใช้เงินยืม ${vendorName(t.vendorId) || t.desc}`, note:'', rin:0, loan:-amt, vou:amt, fa:{}});
+  }
+  return ev.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ord - b.ord);
+}
+/* ทะเบียนคุมเงินนอกงบประมาณ แบบ สพฐ.
+   รับ | จ่าย (ลูกหนี้ / ใบสำคัญ) | คงเหลือ (เงินสด / เงินฝากธนาคาร / เงินฝากส่วนราชการ) | หมายเหตุ
+   ท้ายแต่ละเดือน: รวมเดือนนี้ + รวมตั้งแต่ต้นปี */
+function fundModel(fid, p){
+  const f = findIn('funds', fid);
+  if(isParent(fid)) return revModel(fid, p);
+  const R = periodRange(p), FY = fyRange(D.fy);
+  const b0 = balancesBefore(R.start), bal = fundSplit(b0.fa, fid);
+  const pre = R.start > FY.start ? fundEvents(fid, FY.start, prevDayISO(R.start)) : [];
+  const cum = {rin:sum(pre.map(e => e.rin)), loan:sum(pre.map(e => e.loan)), vou:sum(pre.map(e => e.vou))};
+  const B = () => [bal.cash, bal.bank, bal.gov];
+  const rows = [{c:[thDate(R.start), '', 'ยอดยกมา', null, null, null, ...B(), ''], cls:'bf'}];
+  let mk = null, ms = {rin:0, loan:0, vou:0};
+  const flush = () => {
+    if(!mk) return;
+    rows.push({c:['', '', `รวมเดือนนี้ (${monthLabel(mk)})`, ms.rin, ms.loan, ms.vou, ...B(), ''], cls:'sub'});
+    rows.push({c:['', '', 'รวมตั้งแต่ต้นปี', cum.rin, cum.loan, cum.vou, ...B(), ''], cls:'sub'});
+    ms = {rin:0, loan:0, vou:0};
+  };
+  for(const e of fundEvents(fid, R.start, R.end)){
+    const k = e.date.slice(0,7); if(k !== mk){ flush(); mk = k; }
+    for(const [key, v] of Object.entries(e.fa)){ const kind = findIn('accounts', key.split('|')[1])?.kind || 'bank'; bal[kind] += v; }
+    for(const x of ['rin','loan','vou']){ ms[x] += e[x]; cum[x] += e[x]; }
+    rows.push({c:[thDate(e.date), e.doc, e.desc, z(e.rin), z(e.loan), z(e.vou), ...B(), e.note]});
+  }
+  flush();
+  return {
+    sheet:f?.name||'ประเภทเงิน', title:`ทะเบียนคุมเงินนอกงบประมาณ ${D.settings.school||''}`.trim(), sub:[`ประเภทเงิน ${f?.name||''}`, `ปีงบประมาณ ${D.fy}`, p === 'all' ? '' : R.label].filter(Boolean).join(' · '),
+    head:[[{t:'วันที่',rs:2},{t:'ที่เอกสาร',rs:2},{t:'รายการ',rs:2},{t:'รับ',rs:2},{t:'จ่าย',cs:2},{t:'คงเหลือ',cs:3},{t:'หมายเหตุ',rs:2}],
+          [{t:'ลูกหนี้'},{t:'ใบสำคัญ'},{t:'เงินสด'},{t:'เงินฝากธนาคาร'},{t:'เงินฝากส่วนราชการ'}]],
+    cols:[{w:11,k:'center'},{w:15,k:'center'},{w:42,k:'text'},{w:14,k:'money'},{w:13,k:'money'},{w:14,k:'money'},{w:13,k:'money'},{w:15,k:'money'},{w:14,k:'money'},{w:16,k:'text'}],
+    rows, sigs:SIG3(),
+  };
+}
+/* ทะเบียนเงินรายได้สถานศึกษา แยกหมวดย่อย (หัวหมวดที่มีประเภทเงินย่อย) */
+function revModel(pid, p){
+  const f = findIn('funds', pid), kids = childFunds(pid), R = periodRange(p);
+  const b0 = balancesBefore(R.start), bal = kids.map(k => b0.fund[k.id]||0);
+  const rows = [{c:[thDate(R.start), '', 'ยอดยกมา', null, null, sum(bal), ...bal.flatMap(v => [null, v])], cls:'bf'}];
+  let mk = null, mi = 0, mo = 0, mk2 = kids.map(() => 0), ti = 0, to = 0;
+  const flush = () => { if(mk) rows.push({c:['', '', `ยอดยกไป (${monthLabel(mk)})`, mi, mo, sum(bal), ...bal.flatMap((v, i) => [mk2[i], v])], cls:'sub'}); mi = mo = 0; mk2 = kids.map(() => 0); };
+  for(const t of txnsIn(R.start, R.end)){
+    if(t.kind === 'xfer') continue;
+    const per = kids.map(k => sum(t.items.filter(i => i.fundId === k.id).map(i => i.amount)) * (t.kind === 'in' ? 1 : -1));
+    if(!per.some(Boolean)) continue;
+    const m = t.date.slice(0,7); if(m !== mk){ flush(); mk = m; }
+    const tot = sum(per), vi = tot > 0 ? tot : 0, vo = tot < 0 ? -tot : 0;
+    per.forEach((v, i) => { bal[i] += v; mk2[i] += v; }); mi += vi; mo += vo; ti += vi; to += vo;
+    rows.push({c:[thDate(t.date), t.docNo||'', t.desc, z(vi), z(vo), sum(bal), ...per.flatMap((v, i) => [z(v), bal[i]])]});
+  }
+  flush();
+  if(p === 'all') rows.push({c:['', '', 'รวมทั้งปีงบประมาณ', ti, to, sum(bal), ...bal.flatMap(v => [null, v])], cls:'total'});
+  return {
+    sheet:f?.name||'เงินรายได้', title:`ทะเบียนคุมเงินนอกงบประมาณ ${D.settings.school||''}`.trim(), sub:[`ประเภท${f?.name||''} (แยกหมวด)`, `ปีงบประมาณ ${D.fy}`, p === 'all' ? '' : R.label].filter(Boolean).join(' · '),
+    head:[[{t:'วันที่',rs:2},{t:'ที่เอกสาร',rs:2},{t:'รายการ',rs:2},{t:'รวมทั้งหมด',cs:3}, ...kids.map(k => ({t:k.name, cs:2}))],
+          [{t:'+รับ'},{t:'−จ่าย'},{t:'คงเหลือ'}, ...kids.flatMap(() => [{t:'+รับ,−จ่าย'},{t:'เหลือ'}])]],
+    cols:[{w:10,k:'center'},{w:15,k:'center'},{w:36,k:'text'},{w:13,k:'money'},{w:13,k:'money'},{w:14,k:'money'}, ...kids.flatMap(() => [{w:12,k:'money'},{w:13,k:'money'}])],
+    rows, sigs:SIG3(),
+  };
+}
+function acctModel(aid, p){
+  const R = periodRange(p), a = findIn('accounts', aid), isCash = a?.kind === 'cash';
+  let bal = balancesBefore(R.start).acct[aid]||0;
+  const rows = [{c:['','','ยอดยกมา','',null,null,bal], cls:'bf'}];
+  let mk = null, mi = 0, mo = 0, ti = 0, to = 0;
+  const flush = () => { if(mk && p === 'all') rows.push({c:['','',`รวมเดือน${monthLabel(mk)}`,'',z(mi),z(mo),bal], cls:'sub'}); mi = mo = 0; };
+  for(const t of txnsIn(R.start, R.end)){
+    const v = acctDelta(t)[aid]; if(!v) continue;
+    const k = t.date.slice(0,7); if(k !== mk){ flush(); mk = k; }
+    const vi = v > 0 ? v : 0, vo = v < 0 ? -v : 0;
+    bal += v; mi += vi; mo += vo; ti += vi; to += vo;
+    rows.push({c:[thDate(t.date), t.docNo||'', t.desc + (t.kind === 'xfer' ? '' : ` (${fundLabel(t)})`), t.method === 'cheque' ? t.chequeNo||'' : '', z(vi), z(vo), bal]});
+  }
+  flush();
+  rows.push({c:['','', p === 'all' ? 'รวมทั้งปีงบประมาณ' : 'รวม','', z(ti), z(to), bal], cls:'total'});
+  const info = a && !isCash ? [a.bank, a.number ? 'เลขที่บัญชี ' + a.number : ''].filter(Boolean).join(' ') : '';
+  return {
+    sheet:a?.name||'บัญชี', title: isCash ? 'ทะเบียนเงินสด' : `ทะเบียนคุมเงินฝากธนาคาร ${a?.name||''}`, sub:subOf(p, info),
+    head:[[{t:'วันที่'},{t:'ที่เอกสาร'},{t:'รายการ'},{t:'เช็คเลขที่'},{t: isCash ? 'รับ' : 'ฝาก'},{t: isCash ? 'จ่าย' : 'ถอน'},{t:'คงเหลือ'}]],
+    cols:[{w:12,k:'center'},{w:13,k:'center'},{w:52,k:'text'},{w:12,k:'center'},{w:15,k:'money'},{w:15,k:'money'},{w:16,k:'money'}],
+    rows,
+  };
+}
+function chequeModel(p, withAct){
+  const R = periodRange(p);
+  const list = txnsIn(R.start, R.end).filter(t => t.kind === 'out' && t.method === 'cheque');
+  const rows = list.map(t => ({
+    c:[thDate(t.date), t.chequeNo||'', acctName(t.accountId), t.docNo||'', vendorName(t.vendorId), t.desc, txnTotal(t), t.chequeCleared ? 'ขึ้นเงินแล้ว' : 'ยังไม่ขึ้นเงิน', t.chequeCleared ? thDate(t.chequeClearedDate) : ''],
+    act: withAct ? (t.chequeCleared ? `<button class="btn sm" data-act="chqUndo" data-id="${t.id}">ยกเลิก</button>` : `<button class="btn sm pri" data-act="chqClear" data-id="${t.id}">ขึ้นเงินแล้ว</button>`) : undefined,
+  }));
+  const out = sum(list.filter(t => !t.chequeCleared).map(txnTotal));
+  rows.push({c:['','','','','','รวมเช็คทั้งหมด', sum(list.map(txnTotal)), '', ''], cls:'total', act: withAct ? '' : undefined});
+  rows.push({c:['','','','','','เช็คที่ยังไม่ขึ้นเงิน', out, '', ''], cls:'sub', act: withAct ? '' : undefined});
+  return {
+    sheet:'ทะเบียนคุมเช็ค', title:'ทะเบียนคุมเช็ค', sub:subOf(p), actHead: withAct ? 'จัดการ' : null,
+    head:[[{t:'วันที่สั่งจ่าย'},{t:'เช็คเลขที่'},{t:'บัญชี'},{t:'ที่เอกสาร'},{t:'จ่ายให้'},{t:'รายการ'},{t:'จำนวนเงิน'},{t:'สถานะ'},{t:'วันที่ขึ้นเงิน'}]],
+    cols:[{w:12,k:'center'},{w:12,k:'center'},{w:24,k:'text'},{w:12,k:'center'},{w:24,k:'text'},{w:38,k:'text'},{w:15,k:'money'},{w:14,k:'center'},{w:13,k:'center'}],
+    rows,
+  };
+}
+/* ทะเบียนเงินยืม (ลูกหนี้) */
+const loanOpen = (t, iso) => t.kind === 'out' && t.payType === 'loan' && t.date <= iso && !(t.loanCleared && (t.loanClearedDate||'') <= iso);
+function loanModel(p, withAct){
+  const R = periodRange(p);
+  const list = txnsIn(R.start, R.end).filter(t => t.kind === 'out' && t.payType === 'loan');
+  const rows = list.map(t => ({
+    c:[thDate(t.date), t.docNo||'', vendorName(t.vendorId), t.desc, fundLabel(t), txnTotal(t), t.loanCleared ? 'ส่งใช้แล้ว' : 'ค้างส่งใช้', t.loanCleared ? thDate(t.loanClearedDate) : ''],
+    act: withAct ? (t.loanCleared ? `<button class="btn sm" data-act="loanUndo" data-id="${t.id}">ยกเลิก</button>` : `<button class="btn sm pri" data-act="loanClear" data-id="${t.id}">ส่งใช้แล้ว</button>`) : undefined,
+  }));
+  rows.push({c:['','','','รวมเงินยืมทั้งหมด','', sum(list.map(txnTotal)), '', ''], cls:'total', act: withAct ? '' : undefined});
+  rows.push({c:['','','','ยังค้างส่งใช้','', sum(list.filter(t => !t.loanCleared).map(txnTotal)), '', ''], cls:'sub', act: withAct ? '' : undefined});
+  return {
+    sheet:'ทะเบียนเงินยืม', title:'ทะเบียนคุมเงินยืม (ลูกหนี้)', sub:subOf(p), actHead: withAct ? 'จัดการ' : null,
+    head:[[{t:'วันที่ยืม'},{t:'ที่เอกสาร'},{t:'ผู้ยืม'},{t:'รายการ'},{t:'ประเภทเงิน'},{t:'จำนวนเงิน'},{t:'สถานะ'},{t:'วันที่ส่งใช้'}]],
+    cols:[{w:12,k:'center'},{w:13,k:'center'},{w:24,k:'text'},{w:38,k:'text'},{w:28,k:'text'},{w:15,k:'money'},{w:13,k:'center'},{w:13,k:'center'}],
+    rows,
+  };
+}
+/* จำนวนเงินเป็นตัวอักษร */
+function bahtText(st){
+  if(!st) return 'ศูนย์บาทถ้วน';
+  const neg = st < 0; st = Math.abs(st);
+  const D_ = ['','หนึ่ง','สอง','สาม','สี่','ห้า','หก','เจ็ด','แปด','เก้า'], P = ['','สิบ','ร้อย','พัน','หมื่น','แสน'];
+  const six = n => { let s = '', str = String(n), L = str.length;
+    for(let i = 0; i < L; i++){ const d = +str[i], pos = L - i - 1; if(!d) continue;
+      if(pos === 0 && d === 1 && L > 1) s += 'เอ็ด'; else if(pos === 1 && d === 2) s += 'ยี่'; else if(pos === 1 && d === 1) s += ''; else s += D_[d];
+      s += P[pos]; }
+    return s; };
+  const num = n => { if(n === 0) return ''; const parts = []; while(n > 0){ parts.unshift(n % 1000000); n = Math.floor(n / 1000000); }
+    return parts.map((x, i) => (x ? six(x) : '') + (i < parts.length - 1 ? 'ล้าน' : '')).join(''); };
+  const b = Math.floor(st / 100), s = st % 100;
+  return (neg ? 'ลบ' : '') + (b ? num(b) + 'บาท' : '') + (s ? num(s) + 'สตางค์' : 'ถ้วน');
+}
+/* รายงานเงินคงเหลือประจำวัน (แบบที่โรงเรียนใช้) — ยอด ณ สิ้นวันที่เลือก */
+function dailyModel(iso){
+  const b = balancesBefore(nextDayISO(iso));
+  const loans = fyTxns().filter(t => loanOpen(t, iso));
+  // ลำดับ ชื่อ การนับเล่ม และการแจกยอด ตั้งได้ที่ ข้อมูลหลัก > เงินสด / บัญชีเงินฝาก (ค่าตั้งต้น RPT_PRESET)
+  const bk = banks().slice().sort((x, y) => (+x.rptOrder || 999) - (+y.rptOrder || 999) || (x.order||0) - (y.order||0));
+  const nBook = bk.filter(a => !a.rptNoCount).length;
+  const amt = st => st ? st : null;
+  const rows = [
+    {c:['เงินสดในมือ', amt(b.acct.cash||0), '']},
+    {c:['เช็ค                          -  ฉบับ', null, '']},
+    {c:['ธนาณัติ                       -  ฉบับ', null, '']},
+    {c:['ใบสำคัญรองจ่าย                -  ฉบับ', null, '']},
+    {c:[`สัญญารับรองการยืมเงิน         ${loans.length || '-'}  ฉบับ`, amt(sum(loans.map(txnTotal))), '']},
+    {c:['ใบเบิกเงินเพื่อจ่ายในราชการ    -  ฉบับ', null, '']},
+    {c:[`สมุดคู่ฝาก          ${nBook}  เล่ม`, null, '']},
+  ];
+  for(const a of bk){
+    rows.push({c:[a.rptName || a.name, b.acct[a.id]||0, [a.bank, a.number].filter(Boolean).join(' ')]});
+    if(a.rptSplit){
+      for(const f of leafFunds()){
+        const v = b.fa[`${f.id}|${a.id}`]||0;
+        if(v) rows.push({c:['', null, `${RPT_FUND[f.id] || f.name} ${fmt(v)} บาท`], cls:'rmk'});
+      }
+      rows.push({c:['', null, '']});
+    }
+  }
+  const tot = (b.acct.cash||0) + sum(loans.map(txnTotal)) + sum(bk.map(a => b.acct[a.id]||0));
+  rows.push({c:['', tot, ''], cls:'total'});
+  const kom = D.signers.filter(s => s.role === 'กรรมการเก็บรักษาเงิน').map(s => s.name);
+  const dir = signerOf('ผู้อำนวยการโรงเรียน');
+  const [y, mo, d] = iso.split('-').map(Number);
+  return {
+    sheet:'รายงานคงเหลือ ' + thDate(iso), title:'รายงานคงเหลือประจำวัน', portrait:true, onePage:true,
+    sub:[`ส่วนราชการ ${[D.settings.school, D.settings.office].filter(Boolean).join(' ')}`, `ประจำวันที่ ${d} เดือน ${MONTHS_FULL[mo-1]} พ.ศ. ${y+543}`],
+    head:[[{t:'รายงาน'},{t:'จำนวนเงิน'},{t:'หมายเหตุ'}]],
+    cols:[{w:52,k:'text'},{w:18,k:'money'},{w:40,k:'text'}],
+    rows,
+    sigs:[{center:`จำนวน (ตัวอักษร)  ${bahtText(tot)}`, bold:1},
+          {center:'(ลงชื่อ).......................................................'},
+          ...(dir ? [{center:`(${dir})`}] : []),
+          {center:`ผู้อำนวยการ${D.settings.school||'โรงเรียน'}`},
+          {text:'กรรมการการเก็บรักษาเงินได้ตรวจนับเงินและหลักฐานแทนตัวเงินถูกต้องตามรายงานข้างต้นแล้วจึงได้รับฝากเก็บรักษาไว้ในลักษณะหีบห่อ'},
+          {row:(kom.length ? kom : ['', '', '']).map(name => ({name, role:'กรรมการ'}))},
+          {text:'ข้าพเจ้าผู้รับมอบหมายได้รับเงินและเอกสารแทนตัวเงิน ตามรายละเอียดข้างต้นนี้ไปแล้ว'},
+          {center:'เมื่อวันที่........................เดือน..............................พ.ศ......................'},
+          {center:'ลงชื่อ.......................................................ผู้รับเงิน'},
+          {center:'ลงชื่อ.......................................................หัวหน้าส่วนราชการ'}],
+  };
+}
+function sumModels(p){
+  const R = periodRange(p), b0 = balancesBefore(R.start), b1 = balancesBefore(nextDayISO(R.end));
+  const tx = txnsIn(R.start, R.end);
+  const fin = {}, fout = {}, ain = {}, aout = {};
+  for(const t of tx){
+    for(const [k,v] of Object.entries(fundDelta(t))){ if(v > 0) fin[k] = (fin[k]||0) + v; else fout[k] = (fout[k]||0) - v; }
+    for(const [k,v] of Object.entries(acctDelta(t))){ if(v > 0) ain[k] = (ain[k]||0) + v; else aout[k] = (aout[k]||0) - v; }
+  }
+  const cols = [{w:46,k:'text'},{w:16,k:'money'},{w:16,k:'money'},{w:16,k:'money'},{w:16,k:'money'}];
+  const head = t => [[{t},{t:'ยอดยกมา'},{t:'รับ'},{t:'จ่าย'},{t:'คงเหลือ'}]];
+  const rows1 = []; const groups = {};
+  for(const f of leafFunds()) (groups[f.group||'อื่น ๆ'] ||= []).push(f);
+  const G = [0,0,0,0];
+  for(const [g, fs] of Object.entries(groups)){
+    rows1.push({c:[g,null,null,null,null], cls:'group'});
+    const s = [0,0,0,0];
+    for(const f of fs){
+      const r = [b0.fund[f.id]||0, fin[f.id]||0, fout[f.id]||0, b1.fund[f.id]||0];
+      r.forEach((v,i) => { s[i] += v; G[i] += v; });
+      rows1.push({c:['   ' + (f.parentId ? fundName(f.parentId) + ' – ' : '') + f.name, ...r]});
+    }
+    if(fs.length > 1) rows1.push({c:['รวม' + g, ...s], cls:'sub'});
+  }
+  rows1.push({c:['รวมทุกประเภทเงิน', ...G], cls:'total'});
+  const rows2 = []; const A = [0,0,0,0];
+  for(const a of accts()){
+    const r = [b0.acct[a.id]||0, ain[a.id]||0, aout[a.id]||0, b1.acct[a.id]||0];
+    r.forEach((v,i) => A[i] += v);
+    rows2.push({c:[a.name, ...r]});
+  }
+  rows2.push({c:['รวมเงินสดและเงินฝากธนาคาร', ...A], cls:'total'});
+  return [
+    {sheet:'สรุปยอด', title:'สรุปยอดเงินแยกตามประเภทเงิน', sub:subOf(p), head:head('ประเภทเงิน'), cols, rows:rows1},
+    {sheet:'สรุปยอด', title:'สรุปยอดเงินสดและเงินฝากธนาคาร', sub:'', head:head('รายการ'), cols, rows:rows2},
+  ];
+}
+/* แถบกรองประเภทในหน้า รายการทั้งหมด (V.listKind) */
+const LIST_KINDS = [['','ทั้งหมด'],['in','รับ'],['out','จ่าย'],['loan','เงินยืม'],['xfer','ฝาก/ถอน/โอน']];
+const listKindOk = (t, k) => !k || (k === 'loan' ? t.kind === 'out' && t.payType === 'loan' : t.kind === k);
+function listModel(p, q, withAct, kind){
+  const R = periodRange(p); q = (q||'').trim().toLowerCase();
+  const KIND = {in:'รับ', out:'จ่าย', xfer:'ฝาก/ถอน/โอน'};
+  const kindOf = t => t.kind === 'out' && t.payType === 'loan' ? 'จ่าย (ยืม)' : KIND[t.kind];
+  let list = txnsIn(R.start, R.end).filter(t => listKindOk(t, kind));
+  const kindLabel = kind ? 'เฉพาะ' + LIST_KINDS.find(x => x[0] === kind)[1] : '';
+  if(q) list = list.filter(t => [t.docNo, t.voucherNo, t.desc, t.note, t.payer, vendorName(t.vendorId), fundLabel(t), t.chequeNo, (txnTotal(t)/100).toFixed(2)].join(' ').toLowerCase().includes(q));
+  const rows = list.map(t => ({
+    c:[thDate(t.date), t.docNo||'', t.voucherNo||'', kindOf(t), t.desc + (t.kind === 'out' && t.vendorId ? ` — ${vendorName(t.vendorId)}` : ''), fundLabel(t),
+       t.kind === 'xfer' ? '' : acctName(t.accountId) + (t.method === 'cheque' ? ` (เช็ค ${t.chequeNo||''})` : ''),
+       t.kind === 'in' ? txnTotal(t) : null, t.kind === 'out' ? txnTotal(t) : null],
+    act: withAct ? `<button class="btn sm" data-act="editTxn" data-id="${t.id}">แก้ไข</button> <button class="btn sm danger" data-act="delTxn" data-id="${t.id}">ลบ</button>` : undefined,
+  }));
+  rows.push({c:['','','','',`รวม ${list.length} รายการ`,'','', sum(list.filter(t=>t.kind==='in').map(txnTotal)), sum(list.filter(t=>t.kind==='out').map(txnTotal))], cls:'total', act: withAct ? '' : undefined});
+  return {
+    sheet:'รายการทั้งหมด', title:'รายการรับ-จ่ายทั้งหมด', sub:subOf(p, [kindLabel, q ? `ค้นหา “${q}”` : ''].filter(Boolean).join(' · ')), actHead: withAct ? 'จัดการ' : null,
+    head:[[{t:'วันที่'},{t:'ที่เอกสาร'},{t:'ฎีกา'},{t:'ประเภท'},{t:'รายการ'},{t:'ประเภทเงิน'},{t:'บัญชี'},{t:'รับ'},{t:'จ่าย'}]],
+    cols:[{w:12,k:'center'},{w:12,k:'center'},{w:9,k:'center'},{w:11,k:'center'},{w:44,k:'text'},{w:30,k:'text'},{w:24,k:'text'},{w:14,k:'money'},{w:14,k:'money'}],
+    rows,
+  };
+}
+
+/* ---------- ตรวจยอดกระทบ ---------- */
+function runChecks(){
+  const out = [], ok = t => out.push({lv:'ok',t}), warn = t => out.push({lv:'warn',t}), err = t => out.push({lv:'err',t});
+  const fb = sum(D.funds.map(f => f.bf)), ab = sum(D.accounts.map(a => a.bf));
+  for(const f of D.funds) if(isParent(f.id) && f.bf) warn(`“${f.name}” เป็นหัวหมวด ไม่ควรมียอดยกมาเอง (${fmt(f.bf)}) — ใส่ยอดยกมาที่หมวดย่อยแทน`);
+  if(fb === ab){
+    const inAcct = a => sum(D.funds.filter(f => f.acctId === a.id).map(f => f.bf||0));
+    const noAcct = D.funds.filter(f => f.bf && !f.acctId), bad = accts().filter(a => (a.bf||0) !== inAcct(a));
+    if(noAcct.length) warn(`ประเภทเงินที่มียอดยกมาแต่ไม่ได้ระบุว่าอยู่บัญชีไหน: ${noAcct.map(f => f.name).join(', ')} — ทะเบียนแยกประเภทจะแยกคงเหลือ เงินสด/เงินฝาก ไม่ได้`);
+    else if(bad.length) warn(`ยอดยกมาของบัญชีไม่เท่ากับผลรวมประเภทเงินในบัญชี: ${bad.map(a => `${a.name} (บัญชี ${fmt(a.bf||0)} / ประเภทเงิน ${fmt(inAcct(a))})`).join(', ')}`);
+    else ok('ยอดยกมาของทุกบัญชีเท่ากับผลรวมยอดยกมาของประเภทเงินในบัญชีนั้น');
+  }
+  if(fb === ab) ok(`ยอดยกมา: ประเภทเงินรวม ${fmt(fb)} = เงินสด+เงินฝากรวม ${fmt(ab)}`);
+  else err(`ยอดยกมาไม่ตรงกัน: ประเภทเงินรวม ${fmt(fb)} แต่เงินสด+เงินฝากรวม ${fmt(ab)} (ต่างกัน ${fmt(fb-ab)}) — แก้ที่เมนู ข้อมูลหลัก`);
+  const end = balancesBefore('9999-12-31'), fe = sum(Object.values(end.fund)), ae = sum(Object.values(end.acct));
+  if(fe === ae) ok(`ยอดคงเหลือปัจจุบัน: ทะเบียนคุมแยกประเภทรวม ${fmt(fe)} = สมุดเงินสด (เงินสด+เงินฝาก) ${fmt(ae)}`);
+  else err(`ยอดคงเหลือไม่กระทบกัน: ทะเบียนคุมแยกประเภทรวม ${fmt(fe)} แต่เงินสด+เงินฝาก ${fmt(ae)} (ต่าง ${fmt(fe-ae)})`);
+  // ความถูกต้องของแต่ละรายการ
+  const R = fyRange(D.fy); let bad = 0;
+  for(const t of D.txns){
+    const tag = `${thDate(t.date)} ${t.docNo||''} “${t.desc}”`;
+    if(t.date < R.start || t.date > R.end){ err(`รายการอยู่นอกปีงบประมาณ ${D.fy}: ${tag}`); bad++; continue; }
+    if(t.kind === 'xfer'){
+      if(!findIn('accounts', t.fromId) || !findIn('accounts', t.toId)){ err(`อ้างบัญชีที่ไม่มีอยู่: ${tag}`); bad++; }
+      if(t.items.some(i => !i.fundId)) warn(`ฝาก/ถอน/โอนที่ไม่ได้ระบุประเภทเงิน: ${tag} — ทะเบียนแยกประเภทจะไม่ย้ายยอดระหว่างเงินสด/เงินฝากให้`);
+      continue;
+    }
+    if(!t.items.length || t.items.some(i => !findIn('funds', i.fundId))){ err(`อ้างประเภทเงินที่ไม่มีอยู่: ${tag}`); bad++; }
+    else if(t.items.some(i => isParent(i.fundId))){ err(`ลงรายการที่หัวหมวดแทนหมวดย่อย: ${tag}`); bad++; }
+    if(t.items.some(i => !(i.amount > 0))){ err(`จำนวนเงินไม่ถูกต้อง: ${tag}`); bad++; }
+    if(!findIn('accounts', t.accountId)){ err(`อ้างบัญชีที่ไม่มีอยู่: ${tag}`); bad++; }
+    if(t.method === 'cheque' && !t.chequeNo){ warn(`จ่ายด้วยเช็คแต่ไม่มีเลขที่เช็ค: ${tag}`); }
+  }
+  if(!bad) ok(`ทุกรายการ (${D.txns.length} รายการ) อ้างประเภทเงินและบัญชีครบ และอยู่ในปีงบประมาณ ${D.fy}`);
+  // ยอดติดลบ
+  const negF = funds().filter(f => (end.fund[f.id]||0) < 0);
+  negF.forEach(f => err(`ประเภทเงิน “${f.name}” คงเหลือติดลบ ${fmt(end.fund[f.id])}`));
+  const run = {}; for(const a of D.accounts) run[a.id] = a.bf||0;
+  const firstNeg = {}; const list = fyTxns();
+  for(let i = 0; i < list.length; i++){
+    const t = list[i];
+    for(const [k,v] of Object.entries(acctDelta(t))) run[k] = (run[k]||0) + v;
+    if(i === list.length-1 || list[i+1].date !== t.date)
+      for(const [k,v] of Object.entries(run)) if(v < 0 && !firstNeg[k]) firstNeg[k] = {date:t.date, v};
+  }
+  for(const [k,x] of Object.entries(firstNeg)) err(`${acctName(k)} ติดลบ ${fmt(x.v)} ณ สิ้นวันที่ ${thDate(x.date)} (จ่ายเกินเงินที่มี)`);
+  if(!negF.length && !Object.keys(firstNeg).length) ok('ไม่มีประเภทเงินหรือบัญชีใดติดลบ');
+  // เงินในแต่ละบัญชี = ผลรวมประเภทเงินที่อยู่ในบัญชีนั้น
+  const accBad = accts().filter(a => (end.acct[a.id]||0) !== sum(Object.entries(end.fa).filter(([k]) => k.endsWith('|' + a.id)).map(([, v]) => v)));
+  if(!accBad.length) ok('ยอดเงินในทุกบัญชีเท่ากับผลรวมของประเภทเงินที่อยู่ในบัญชีนั้น');
+  else warn(`บัญชีที่ยอดไม่เท่ากับผลรวมประเภทเงินในบัญชี: ${accBad.map(a => a.name).join(', ')} (มักเกิดจากยอดยกมาไม่ได้ระบุบัญชี หรือฝาก/ถอนไม่ระบุประเภทเงิน)`);
+  // เลขที่เอกสารซ้ำ/ข้าม
+  const seqCheck = (label, getter) => {
+    const nums = {}; const dup = [];
+    for(const t of D.txns){ const x = getter(t); if(!x || x.fy !== D.fy) continue; if(nums[x.n]) dup.push(x.n); nums[x.n] = 1; }
+    const ns = Object.keys(nums).map(Number); if(!ns.length) return;
+    const mx = Math.max(...ns), miss = []; for(let n = 1; n <= mx; n++) if(!nums[n]) miss.push(n);
+    if(dup.length) err(`เลข${label}ซ้ำ: ${[...new Set(dup)].map(n => `${n}/${D.fy}`).join(', ')}`);
+    if(miss.length) warn(`เลข${label}ข้าม: ${miss.slice(0,20).map(n => `${n}/${D.fy}`).join(', ')}${miss.length > 20 ? ' …' : ''}`);
+    if(!dup.length && !miss.length) ok(`เลข${label}เรียงครบ 1–${mx} ไม่ซ้ำ`);
+  };
+  // ใบเสร็จรับเงิน: ตรวจแยกทีละเล่ม (นับช่วง /2-7 เป็นหลายใบ)
+  const books = {};
+  for(const t of D.txns){ const r = t.kind === 'in' && rcptParse(t.docNo); if(!r) continue; const bk = books[r.book] ||= {}; for(let n = r.from; n <= Math.min(r.to, r.from + 999); n++) bk[n] = (bk[n]||0) + 1; }
+  for(const [book, nums] of Object.entries(books)){
+    const ns = Object.keys(nums).map(Number), mn = Math.min(...ns), mx = Math.max(...ns);
+    const dup = ns.filter(n => nums[n] > 1), miss = []; for(let n = mn; n <= mx; n++) if(!nums[n]) miss.push(n);
+    if(dup.length) err(`ใบเสร็จเล่ม ${book} เลขที่ซ้ำ: ${dup.join(', ')}`);
+    if(miss.length) warn(`ใบเสร็จเล่ม ${book} เลขที่ข้าม (ยกเลิก/ยังไม่ได้คีย์?): ${miss.slice(0,20).join(', ')}${miss.length > 20 ? ' …' : ''}`);
+    if(!dup.length && !miss.length) ok(`ใบเสร็จเล่ม ${book} เลขที่ ${mn}–${mx} เรียงครบ ไม่ซ้ำ`);
+  }
+  seqCheck(` ${payPrefix()}.`, t => t.kind === 'out' ? docParse(t.docNo, payPrefix()) : null);
+  seqCheck('ฎีกา', t => t.kind === 'out' ? vParse(t.voucherNo) : null);
+  // กระทบยอดธนาคาร
+  const noStmt = banks().filter(b => !bankRec(b));
+  if(noStmt.length) warn(`ยังไม่ได้กรอกยอดตาม statement / สมุดบัญชี ${noStmt.length} บัญชี (กรอกด้านล่าง): ${noStmt.map(b => b.name).join(', ')}`);
+  for(const b of banks()){
+    const r = bankRec(b);
+    if(!r) continue;
+    if(r.diff === 0) ok(`${b.name}: ยอดตาม statement ${fmt(r.stmt)} − เช็คค้างขึ้นเงิน ${fmt(r.outstanding)} = ยอดตามบัญชี ${fmt(r.book)} ณ ${thDate(b.stmtDate)}`);
+    else err(`${b.name}: ไม่กระทบกัน ณ ${thDate(b.stmtDate)} — statement ${fmt(r.stmt)} − เช็คค้าง ${fmt(r.outstanding)} = ${fmt(r.stmt - r.outstanding)} แต่ยอดตามบัญชี ${fmt(r.book)} (ต่าง ${fmt(r.diff)})`);
+  }
+  return out;
+}
+function bankRec(b){
+  if(!b.stmtDate || b.stmtBalance == null || b.stmtBalance === '') return null;
+  const book = balancesBefore(nextDayISO(b.stmtDate)).acct[b.id]||0;
+  const outstanding = sum(fyTxns().filter(t => t.kind === 'out' && t.method === 'cheque' && t.accountId === b.id && t.date <= b.stmtDate && (!t.chequeCleared || (t.chequeClearedDate||'') > b.stmtDate)).map(txnTotal));
+  return {book, outstanding, stmt:b.stmtBalance, diff:(b.stmtBalance - outstanding) - book};
+}
+function checksModel(){
+  return {sheet:'สรุปยอด', title:'ผลการตรวจยอดกระทบ', sub:`ตรวจเมื่อ ${thDate(todayISO())}`, head:[[{t:'ผลการตรวจ',cs:5}]],
+    cols:[{w:46,k:'text'},{w:16,k:'text'},{w:16,k:'text'},{w:16,k:'text'},{w:16,k:'text'}],
+    rows: runChecks().map(c => ({c:[(c.lv === 'ok' ? '✓ ' : c.lv === 'warn' ? '! ' : '✗ ') + c.t], span:true}))};
+}
+
+/* ---------- ตาราง HTML จาก model ---------- */
+function tableHTML(m){
+  let h = '<div class="tbl-wrap"><table class="rep"><thead>';
+  m.head.forEach((hr, i) => {
+    h += '<tr>' + hr.map(c => `<th${c.cs ? ` colspan="${c.cs}"` : ''}${c.rs ? ` rowspan="${c.rs}"` : ''}>${esc(c.t)}</th>`).join('');
+    if(i === 0 && m.actHead) h += `<th class="act" rowspan="${m.head.length}">${esc(m.actHead)}</th>`;
+    h += '</tr>';
+  });
+  h += '</thead><tbody>';
+  if(m.rows.length === 0) h += `<tr><td colspan="${m.cols.length}" class="center mut">ไม่มีรายการ</td></tr>`;
+  for(const r of m.rows){
+    if(r.span){ h += `<tr class="${r.cls||''}"><td colspan="${m.cols.length}">${esc(r.c[0])}</td></tr>`; continue; }
+    h += `<tr class="${r.cls||''}">` + r.c.map((v, i) => {
+      const k = m.cols[i].k;
+      if(k === 'money') return `<td class="money${v < 0 ? ' neg' : ''}">${v == null ? '' : fmt(v)}</td>`;
+      return `<td class="${k}"${k === 'text' ? ` style="min-width:${Math.round(m.cols[i].w * 6)}px"` : ''}>${esc(v)}</td>`;
+    }).join('') + (r.act !== undefined ? `<td class="act">${r.act}</td>` : '') + '</tr>';
+  }
+  h += '</tbody></table></div>';
+  if(m.sigs) h += `<div class="sigs">${sigLines(m.sigs).map(s => s.text ? `<p class="sigtext">${esc(s.text)}</p>`
+    : s.center != null ? `<div class="sigc${s.bold ? ' b' : ''}">${esc(s.center)}</div>`
+    : s.row ? `<div class="sigrow">${s.row.map(x => `<div><div>.......................................................</div><div>${esc(x.name||'')}</div><div>${esc(x.role||'')}</div></div>`).join('')}</div>`
+    : `<div class="sig"><div>ลงชื่อ.......................................................${esc(s.role)}</div><div>(${s.name ? esc(s.name) : '.......................................................'})</div></div>`).join('')}</div>`;
+  return h;
+}
+const subLines = m => [].concat(m.sub || []);
+const subHTML = m => subLines(m).map(s => `<p class="mut">${esc(s)}</p>`).join('');
+const sigLines = sigs => sigs.map(s => Array.isArray(s) ? {role:s[0], name:s[1]} : s);
+
+/* ---------- เขียนไฟล์ .xlsx เอง (zip แบบไม่บีบอัด) ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b){ let c = 0xFFFFFFFF; for(let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipBlob(files, mime){
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  const d = new Date(), time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date = ((d.getFullYear()-1980) << 9) | ((d.getMonth()+1) << 5) | d.getDate();
+  for(const f of files){
+    const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true);
+    h.setUint16(10,time,true); h.setUint16(12,date,true); h.setUint32(14,crc,true); h.setUint32(18,data.length,true); h.setUint32(22,data.length,true);
+    h.setUint16(26,name.length,true); h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true);
+    c.setUint16(12,time,true); c.setUint16(14,date,true); c.setUint32(16,crc,true); c.setUint32(20,data.length,true); c.setUint32(24,data.length,true);
+    c.setUint16(28,name.length,true); c.setUint32(42,off,true);
+    cd.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const cdSize = sum(cd.map(a => a.length));
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cdSize,true); e.setUint32(16,off,true);
+  return new Blob([...parts, ...cd, new Uint8Array(e.buffer)], {type:mime});
+}
+const xesc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const colL = i => { let s = ''; i++; while(i){ const m = (i-1) % 26; s = String.fromCharCode(65+m) + s; i = Math.floor((i-1)/26); } return s; };
+const XL_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00;-#,##0.00;&quot;-&quot;"/></numFmts>
+<fonts count="3"><font><sz val="16"/><name val="TH Sarabun New"/><family val="2"/></font><font><b/><sz val="16"/><name val="TH Sarabun New"/><family val="2"/></font><font><b/><sz val="18"/><name val="TH Sarabun New"/><family val="2"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F1"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="11">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="164" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+function sheetXML(blocks){
+  const ncol = Math.max(...blocks.map(b => b.cols.length)), last = colL(ncol-1), rows = [], merges = [], breaks = [];
+  let r = 0, freeze = 0;
+  const put = (ri, ci, v, s) => { (rows[ri] ||= [])[ci] = {v, s}; };
+  const mergeRow = ri => merges.push(`A${ri+1}:${last}${ri+1}`);
+  blocks.forEach((m, bi) => {
+    if(bi > 0) r++;
+    put(r, 0, m.title, 1); mergeRow(r); r++;
+    for(const line of subLines(m)){ put(r, 0, line, 7); mergeRow(r); r++; }
+    const occ = new Set(), h0 = r;
+    m.head.forEach((hr, hi) => {
+      let c = 0;
+      for(const cell of hr){
+        while(occ.has(`${hi},${c}`)) c++;
+        const cs = cell.cs||1, rs = cell.rs||1;
+        for(let a = 0; a < rs; a++) for(let b = 0; b < cs; b++){ occ.add(`${hi+a},${c+b}`); put(h0+hi+a, c+b, (a||b) ? null : cell.t, 2); }
+        if(cs > 1 || rs > 1) merges.push(`${colL(c)}${h0+hi+1}:${colL(c+cs-1)}${h0+hi+rs}`);
+        c += cs;
+      }
+    });
+    r = h0 + m.head.length;
+    if(blocks.length === 1 && !m.onePage) freeze = r;
+    for(const row of m.rows){
+      if(row.span){ put(r, 0, row.c[0], 9); mergeRow(r); r++; continue; }
+      const bold = ['total','sub','bf','group'].includes(row.cls);
+      row.c.forEach((v, ci) => {
+        const k = m.cols[ci].k;
+        const s = k === 'money' ? (bold ? 6 : 4) : k === 'center' ? (bold ? 10 : 8) : (bold ? 5 : 3);
+        put(r, ci, k === 'money' ? (v == null ? null : v/100) : (v ?? ''), s);
+      });
+      r++;
+    }
+    if(m.sigs){
+      r++;
+      for(const s of sigLines(m.sigs)){
+        if(s.text){ put(r, 0, s.text, 9); mergeRow(r); r++; continue; }
+        if(s.center != null){ put(r, 0, s.center, s.bold ? 1 : 7); mergeRow(r); r++; continue; }
+        if(s.row){ s.row.forEach((x, i) => { put(r, i, '..................................', 7); put(r+1, i, x.name||'', 7); put(r+2, i, x.role||'', 7); }); r += 3; continue; }
+        put(r, 0, `ลงชื่อ.......................................................${s.role}`, 7); mergeRow(r); r++;
+        put(r, 0, `(${s.name || '.......................................................'})`, 7); mergeRow(r); r++;
+      }
+    }
+    if(m.pageBreak && bi < blocks.length - 1) breaks.push(r);
+  });
+  let sd = '';
+  rows.forEach((row, ri) => {
+    sd += `<row r="${ri+1}">`;
+    row.forEach((cell, ci) => {
+      const ref = colL(ci) + (ri+1);
+      if(cell.v == null || cell.v === '') sd += `<c r="${ref}" s="${cell.s}"/>`;
+      else if(typeof cell.v === 'number') sd += `<c r="${ref}" s="${cell.s}"><v>${cell.v}</v></c>`;
+      else sd += `<c r="${ref}" s="${cell.s}" t="inlineStr"><is><t xml:space="preserve">${xesc(cell.v)}</t></is></c>`;
+    });
+    sd += '</row>';
+  });
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<sheetViews><sheetView workbookViewId="0">${freeze ? `<pane ySplit="${freeze}" topLeftCell="A${freeze+1}" activePane="bottomLeft" state="frozen"/>` : ''}</sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="21"/>
+<cols>${blocks[0].cols.map((c, i) => `<col min="${i+1}" max="${i+1}" width="${c.w}" customWidth="1"/>`).join('')}</cols>
+<sheetData>${sd}</sheetData>
+${merges.length ? `<mergeCells count="${merges.length}">${merges.map(x => `<mergeCell ref="${x}"/>`).join('')}</mergeCells>` : ''}
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
+<pageSetup paperSize="9" orientation="${blocks[0].portrait ? 'portrait' : 'landscape'}" fitToWidth="1" fitToHeight="${blocks[0].onePage ? 1 : 0}"/>
+${breaks.length ? `<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">${breaks.map(b => `<brk id="${b}" max="16383" man="1"/>`).join('')}</rowBreaks>` : ''}
+</worksheet>`;
+}
+function buildXlsx(sheets){
+  const used = new Set();
+  const names = sheets.map(s => {
+    let base = String(s.name).replace(/[\[\]:*?\/\\]/g, '-').trim();
+    if(base.length > 31) base = base.replace(/\s*\(.*\)\s*$/, '');
+    base = base.slice(0, 31) || 'Sheet';
+    let n = base, i = 2;
+    while(used.has(n.toLowerCase())){ const suf = ` (${i++})`; n = base.slice(0, 31 - suf.length) + suf; }
+    used.add(n.toLowerCase()); return n;
+  });
+  const files = [
+    {name:'[Content_Types].xml', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`},
+    {name:'_rels/.rels', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {name:'xl/workbook.xml', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${xesc(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`},
+    {name:'xl/_rels/workbook.xml.rels', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {name:'xl/styles.xml', data:XL_STYLES},
+    ...sheets.map((s, i) => ({name:`xl/worksheets/sheet${i+1}.xml`, data:sheetXML(s.blocks)})),
+  ];
+  return zipBlob(files, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+function exportXlsx(what){
+  const p = V.period, sheets = [];
+  const all = what === 'all';
+  if(all || what === 'sum') sheets.push({name:'สรุปยอด', blocks:[...sumModels(p), checksModel()]});
+  if(all || what === 'cash') sheets.push({name:'สมุดเงินสด', blocks:cashModels(p)});
+  if(all || what === 'cashsplit') sheets.push({name:'เงินสด-เงินฝาก', blocks:[cashSplitModel(p)]});
+  if(all) funds().filter(f => !f.parentId).forEach(f => sheets.push({name:f.name, blocks:[fundModel(f.id, p)]}));
+  if(all) funds().filter(f => f.parentId).forEach(f => sheets.push({name:f.name, blocks:[fundModel(f.id, p)]}));
+  if(what === 'daily') sheets.push({name:'รายงานคงเหลือ', blocks:[dailyModel(V.dailyDate)]});
+  if(what === 'dailymonth') monthDays(V.dailyDate).forEach(d => { const [y,mo,dd] = d.split('-').map(Number); sheets.push({name:`${dd} ${MONTHS[mo-1]}${String(y+543).slice(2)}`, blocks:[dailyModel(d)]}); });
+  if(all || what === 'loan') sheets.push({name:'ทะเบียนเงินยืม', blocks:[loanModel(p)]});
+  if(what === 'fund') sheets.push({name:fundName(V.fundId), blocks:[fundModel(V.fundId, p)]});
+  if(all) accts().forEach(a => sheets.push({name:'บช ' + (a.name.match(/\(([^)]+)\)/)?.[1] || a.name), blocks:[acctModel(a.id, p)]}));
+  if(what === 'bank') sheets.push({name:acctName(V.acctId), blocks:[acctModel(V.acctId, p)]});
+  if(all || what === 'cheque') sheets.push({name:'ทะเบียนคุมเช็ค', blocks:[chequeModel(p)]});
+  if(all || what === 'list') sheets.push({name:'รายการทั้งหมด', blocks:[listModel(p, what === 'list' ? V.search : '', false, what === 'list' ? V.listKind : '')]});
+  const T = {all:'ทะเบียนคุมเงิน', sum:'สรุปยอด', cash:'สมุดเงินสด', cashsplit:'เงินสด-เงินฝาก', fund:'ทะเบียนคุม-' + fundName(V.fundId), bank:'ทะเบียน-' + acctName(V.acctId), cheque:'ทะเบียนคุมเช็ค', list:'รายการรับจ่าย', loan:'ทะเบียนเงินยืม', daily:'รายงานเงินคงเหลือประจำวัน'};
+  if(what === 'dailymonth'){ const [y,mo] = V.dailyDate.split('-').map(Number); return saveBlob(buildXlsx(sheets), `${T.daily}_ทุกวัน_${MONTHS_FULL[mo-1]}${y+543}.xlsx`); }
+  const name = (what === 'daily' ? `${T.daily}_${beOf(V.dailyDate).replace(/\//g, '-')}.xlsx` : `${T[what]}_ปีงบ${D.fy}${p === 'all' ? '' : '_' + periodRange(p).label}.xlsx`).replace(/[\\\/:*?"<>|]/g, '-');
+  return saveBlob(buildXlsx(sheets), name);
+}
+async function saveBlob(blob, name){
+  if(S.mode === 'fs' && S.root){
+    try{
+      const dir = await S.root.getDirectoryHandle('ส่งออก', {create:true});
+      const fh = await dir.getFileHandle(name, {create:true});
+      const w = await fh.createWritable(); await w.write(blob); await w.close();
+      toast(`ส่งออกแล้ว: ส่งออก/${name}`, 6000); return;
+    }catch(e){ console.warn(e); }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(`ดาวน์โหลด ${name} แล้ว`);
+}
+
+/* ---------- การจัดเก็บไฟล์ (File System Access API + Google Drive) ---------- */
+const S = {mode:'none', root:null, dataDir:null, fh:null, fileName:'', lastText:null, years:[], conflicts:[], dirty:false,
+  queue:Promise.resolve(), status:'', statusCls:'', machine:localStorage.getItem(LS_MACHINE)||'', storedRoot:null, lastBackup:''};
+function idb(){ return new Promise((res, rej) => { const r = indexedDB.open('school-ledger', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function kvGet(k){ const db = await idb(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); }
+async function kvSet(k, v){ const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); }
+function setStatus(t, cls){ S.status = t; S.statusCls = cls||''; const el = $('#status'); if(el){ el.textContent = t; el.className = 'status ' + (cls||''); } }
+const enqueue = fn => (S.queue = S.queue.then(fn).catch(e => { console.error(e); setStatus('บันทึกไม่สำเร็จ', 'err'); toast('⚠ ' + e.message, 8000); }));
+
+/* ---------- ตรวจและติดตั้งรุ่นใหม่จาก GitHub ----------
+   ที่เก็บสาธารณะ: version.json = {version, date, notes, file, sha256}, ไฟล์โปรแกรม = file (ledger.html)
+   ไม่ส่งข้อมูลใด ๆ ออกไป แค่อ่านไฟล์สองไฟล์ · อัปเดต = สำรองโปรแกรมเดิมไว้ สำรองโปรแกรม/ แล้วเขียนทับไฟล์โปรแกรมในโฟลเดอร์ (ไม่แตะ ข้อมูล/) */
+const UPDATE_URL = 'https://raw.githubusercontent.com/bookked77-hyphen/school-ledger/main/';
+const U = {info:null, checking:false, err:'', checkedAt:0};
+function updBannerHTML(){
+  const v = U.info; if(!v) return '';
+  return `<div class="banner info">🔔 มีโปรแกรมรุ่นใหม่: <b>รุ่น ${esc(v.version)}</b>${v.date ? ` (${esc(v.date)})` : ''}${v.notes ? ` — ${esc(v.notes)}` : ''}
+    ${S.mode === 'fs' ? '<button class="btn sm pri" data-act="doUpdate">อัปเดตเลย</button>' : ' · เปิดโฟลเดอร์ ทะเบียนคุมเงิน ก่อนจึงจะกดอัปเดตได้'}</div>`;
+}
+const showUpdBanner = () => { const el = $('#updBanner'); if(el) el.innerHTML = updBannerHTML(); };
+async function checkUpdate(manual){
+  if(U.checking) return; U.checking = true;
+  try{
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 10000);
+    const r = await fetch(UPDATE_URL + 'version.json?t=' + Date.now(), {cache:'no-store', signal:ctl.signal}); clearTimeout(tm);
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const v = await r.json();
+    U.info = +v.version > +APP_VER ? v : null; U.err = ''; U.checkedAt = now();
+    if(manual) alert(U.info ? `มีรุ่นใหม่: รุ่น ${v.version}\nกดปุ่ม “อัปเดตเลย” ที่แถบด้านบน` : `ใช้รุ่นล่าสุดอยู่แล้ว (รุ่น ${APP_VER})`);
+  }catch(e){
+    U.err = e.name === 'AbortError' ? 'หมดเวลา' : e.message;
+    if(manual) alert('ตรวจหารุ่นใหม่ไม่ได้ (ต่ออินเทอร์เน็ตอยู่หรือไม่)\n' + U.err);
+  }finally{ U.checking = false; showUpdBanner(); }
+}
+async function sha256hex(buf){ if(!crypto.subtle) return ''; const h = await crypto.subtle.digest('SHA-256', buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+async function doUpdate(){
+  const v = U.info; if(!v) return;
+  if(S.mode !== 'fs' || !S.root) return alert('ต้องเปิดโฟลเดอร์ ทะเบียนคุมเงิน ก่อน จึงจะอัปเดตได้');
+  if(!confirm(`อัปเดตโปรแกรมเป็นรุ่น ${v.version}?\n${v.notes ? '\n' + v.notes + '\n' : ''}\n• ข้อมูลในโฟลเดอร์ ข้อมูล ไม่ถูกแก้ไข\n• โปรแกรมรุ่นเดิมจะสำรองไว้ในโฟลเดอร์ สำรองโปรแกรม\n• เสร็จแล้วโปรแกรมจะเปิดใหม่เอง`)) return;
+  try{
+    await S.queue;   // รอบันทึกที่ค้างอยู่ให้เสร็จก่อน
+    setStatus('กำลังดาวน์โหลดรุ่นใหม่…', 'busy');
+    const r = await fetch(UPDATE_URL + (v.file || 'ledger.html') + '?t=' + Date.now(), {cache:'no-store'});
+    if(!r.ok) throw new Error('ดาวน์โหลดไม่สำเร็จ (HTTP ' + r.status + ')');
+    const buf = await r.arrayBuffer(), text = new TextDecoder().decode(buf);
+    if(buf.byteLength < 50000 || !text.includes('</html>') || !text.includes(`<meta name="app-version" content="${v.version}">`)) throw new Error('ไฟล์ที่ดาวน์โหลดมาไม่สมบูรณ์');
+    if(v.sha256 && crypto.subtle && (await sha256hex(buf)) !== String(v.sha256).toLowerCase()) throw new Error('ไฟล์ที่ดาวน์โหลดมายังไม่ใช่รุ่นล่าสุด (เพิ่งออกรุ่นใหม่ ระบบอาจยังไม่พร้อม) — ลองใหม่ในอีก 5–10 นาที');
+    // ไฟล์โปรแกรมในโฟลเดอร์: ชื่อเดียวกับที่เปิดอยู่ ถ้าไม่มีใช้ชื่อมาตรฐาน
+    let name = 'ทะเบียนคุมเงิน.html', fh;
+    try{ const cur = decodeURIComponent(location.pathname.split('/').pop() || ''); if(/\.html?$/i.test(cur)){ await S.root.getFileHandle(cur); name = cur; } }catch{}
+    try{ fh = await S.root.getFileHandle(name); }catch{ throw new Error(`ไม่พบไฟล์ ${name} ในโฟลเดอร์ ${S.root.name}`); }
+    const old = await (await fh.getFile()).arrayBuffer();
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()+543}-${p2(d.getMonth()+1)}-${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}`;
+    const bk = await S.root.getDirectoryHandle('สำรองโปรแกรม', {create:true});
+    const bw = await (await bk.getFileHandle(`ทะเบียนคุมเงิน_รุ่น${APP_VER}_ก่อนอัปเดต_${stamp}.html`, {create:true})).createWritable();
+    await bw.write(old); await bw.close();
+    const w = await fh.createWritable(); await w.write(buf); await w.close();
+    if((await fh.getFile()).size !== buf.byteLength) throw new Error('เขียนไฟล์โปรแกรมไม่ครบ — คัดลอกไฟล์จากโฟลเดอร์ สำรองโปรแกรม กลับมาแทน');
+    S.dirty = false;
+    const here = decodeURIComponent(location.pathname.split('/').pop() || '') === name;
+    alert(`อัปเดตเป็นรุ่น ${v.version} แล้ว` + (here ? '\nโปรแกรมจะเปิดใหม่' : `\nไฟล์ที่เปิดอยู่นี้ไม่ได้อยู่ในโฟลเดอร์ ${S.root.name} — ให้ปิดแล้วเปิด ${name} จากโฟลเดอร์นั้นแทน`));
+    location.reload();
+  }catch(e){ console.error(e); setStatus('อัปเดตไม่สำเร็จ', 'err'); alert('อัปเดตไม่สำเร็จ: ' + e.message + '\nโปรแกรมรุ่นเดิมยังใช้งานได้ตามปกติ'); }
+}
+
+async function pickFolder(){
+  let h;
+  try{ h = await window.showDirectoryPicker({id:'school-ledger', mode:'readwrite'}); }catch(e){ return; }
+  if(h.name === 'ข้อมูล' || h.name === 'ส่งออก'){ alert(`กรุณาเลือกโฟลเดอร์ “ทะเบียนคุมเงิน” (โฟลเดอร์ที่มีไฟล์โปรแกรมนี้) ไม่ใช่โฟลเดอร์ย่อย “${h.name}”`); return; }
+  if(h.name !== 'ทะเบียนคุมเงิน' && !confirm(`โฟลเดอร์ที่เลือกชื่อ “${h.name}” ไม่ใช่ “ทะเบียนคุมเงิน”\nยืนยันใช้โฟลเดอร์นี้เก็บข้อมูลหรือไม่`)) return;
+  await kvSet('root', h); S.storedRoot = h;
+  await openRoot(h);
+}
+async function reconnect(){
+  const h = S.storedRoot; if(!h) return pickFolder();
+  if(await h.requestPermission({mode:'readwrite'}) === 'granted') await openRoot(h);
+}
+async function scanYears(){
+  S.years = []; S.conflicts = [];
+  for await (const [name, entry] of S.dataDir.entries()){
+    if(entry.kind !== 'file') continue;
+    const m = name.match(/^ledger-(\d{4})\.json$/);
+    if(m) S.years.push(+m[1]); else if(/^ledger-\d{4}.*\.json$/i.test(name)) S.conflicts.push(name);
+  }
+  S.years.sort();
+}
+async function openRoot(h){
+  try{
+    S.root = h; S.dataDir = await h.getDirectoryHandle('ข้อมูล', {create:true});
+    await scanYears();
+    const fy = S.years.length ? S.years[S.years.length-1] : fyOf(todayISO());
+    await openYear(fy);
+  }catch(e){ console.error(e); alert('เปิดโฟลเดอร์ไม่สำเร็จ: ' + e.message); S.mode = 'none'; render(); }
+}
+async function openYear(fy){
+  S.fileName = `ledger-${fy}.json`;
+  S.fh = await S.dataDir.getFileHandle(S.fileName, {create:true});
+  const text = await (await S.fh.getFile()).text();
+  S.mode = 'fs'; S.dirty = false;
+  if(!text.trim()){ D = defaultData(fy); S.lastText = ''; if(!S.years.includes(fy)){ S.years.push(fy); S.years.sort(); } resetUI(); await commit(); }
+  else { D = normalize(JSON.parse(text)); S.lastText = text; resetUI(); setStatus(`เปิด ข้อมูล/${S.fileName}`, 'ok'); render(); }
+}
+async function writeFS(){
+  setStatus('กำลังบันทึก…', 'busy');
+  const cur = await (await S.fh.getFile()).text();
+  if(cur.trim() && cur !== S.lastText){
+    let remote;
+    try{ remote = normalize(JSON.parse(cur)); }
+    catch(e){ throw new Error('ไฟล์ข้อมูลในโฟลเดอร์อ่านไม่ได้ (อาจกำลังซิงก์จาก Google Drive) — ข้อมูลยังอยู่ในหน้าจอนี้ จะลองบันทึกใหม่อัตโนมัติ'); }
+    D = mergeData(D, remote); D.meta = {savedAt:now(), savedBy:S.machine||'ไม่ระบุชื่อเครื่อง'};
+    toast(`พบการแก้ไขจาก “${remote.meta?.savedBy||'เครื่องอื่น'}” — รวมข้อมูลแล้ว`, 5000); softRender();
+  }
+  await dailyBackup(cur);
+  const text = JSON.stringify(D, null, 1);
+  const w = await S.fh.createWritable(); await w.write(text); await w.close();
+  S.lastText = text; S.dirty = false;
+  setStatus(`บันทึกแล้ว ${new Date().toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit'})}`, 'ok');
+}
+async function dailyBackup(cur){
+  const day = todayISO(), key = S.fileName + '|' + day;
+  if(S.lastBackup === key || !cur.trim()) return;
+  const dir = await S.dataDir.getDirectoryHandle('สำรอง', {create:true});
+  const name = S.fileName.replace('.json', `_${day}.json`);
+  try{ await dir.getFileHandle(name); }
+  catch{ const fh = await dir.getFileHandle(name, {create:true}); const w = await fh.createWritable(); await w.write(cur); await w.close(); }
+  S.lastBackup = key;
+}
+function persist(){
+  if(S.mode === 'fs') return enqueue(writeFS);
+  if(S.mode === 'local'){ localStorage.setItem(LS_KEY, JSON.stringify(D)); S.dirty = false; setStatus('บันทึกในเบราว์เซอร์แล้ว', 'ok'); }
+  if(S.mode === 'demo'){ S.dirty = false; setStatus('โหมดทดลอง (ไม่บันทึก)', 'busy'); }
+}
+function commit(){ D.meta = {savedAt:now(), savedBy:S.machine||'ไม่ระบุชื่อเครื่อง'}; S.dirty = true; render(); return persist(); }
+function checkRemote(){
+  if(S.mode !== 'fs') return;
+  return enqueue(async () => {
+    if(S.dirty) return writeFS();
+    const cur = await (await S.fh.getFile()).text();
+    if(!cur.trim() || cur === S.lastText) return;
+    let remote; try{ remote = normalize(JSON.parse(cur)); }catch{ return; }
+    D = mergeData(D, remote); D.meta = remote.meta; S.lastText = cur;
+    toast(`โหลดข้อมูลล่าสุดที่บันทึกจาก “${remote.meta?.savedBy||'เครื่องอื่น'}” แล้ว`, 4000); softRender();
+  });
+}
+function softRender(){
+  const ae = document.activeElement;
+  if(ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && $('#app').contains(ae)) S.pendingRender = true; else render();
+}
+window.addEventListener('focus', checkRemote);
+setInterval(checkRemote, 20000);
+window.addEventListener('beforeunload', e => { if(S.dirty && S.mode === 'fs'){ e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- ข้อมูลตัวอย่าง ---------- */
+function sampleData(){
+  // ข้อมูลตัวอย่าง: ผังเงินของโรงเรียน + ยอดยกมาสมมติ (ไม่ใช่ยอดจริง) + รายการตัวอย่างเดือน ต.ค. 2569
+  const d = defaultData(2570);
+  const DEMO_BF = {f_head:1200000, f_book:300000, f_act:450000, f_uni:75000, f_equip:50000, f_poor:45000, f_kss:250, f_health:11000, f_sor:5800,
+    r_misc:600000, r_sci:150000, r_eng:200000, r_chn:20000, r_staff:50000, r_skill:20000, r_expert:180000, r_util:180000,
+    f_fix:35000, f_spm:1000000, f_petch:47000, f_malai:1500, f_lunch:37000, f_lunch2:600, f_red:13000, f_scout:4800, f_kys:4000, f_bond:90000};
+  for(const f of d.funds) f.bf = Math.round((DEMO_BF[f.id]||0) * 100);
+  for(const a of d.accounts) a.bf = sum(d.funds.filter(f => f.acctId === a.id).map(f => f.bf));
+  d.vendors = [{id:'v1', name:'บริษัท ซันดิว', taxId:'', address:'', phone:'', updatedAt:1}, {id:'v2', name:'ร้านวัสดุตัวอย่าง', taxId:'', address:'', phone:'', updatedAt:1}, {id:'v3', name:'(ครูผู้ยืมตัวอย่าง)', taxId:'', address:'', phone:'', updatedAt:1}];
+  d.signers = [{id:'s4', name:'กรรมการคนที่ 1 ตัวอย่าง', position:'ครู', role:'กรรมการเก็บรักษาเงิน', updatedAt:1}, {id:'s5', name:'กรรมการคนที่ 2 ตัวอย่าง', position:'ครู', role:'กรรมการเก็บรักษาเงิน', updatedAt:1}, {id:'s6', name:'กรรมการคนที่ 3 ตัวอย่าง', position:'ครู', role:'กรรมการเก็บรักษาเงิน', updatedAt:1},
+    {id:'s1', name:'ชื่อผู้ลงบัญชี ตัวอย่าง', position:'ครู', role:'ผู้ลงบัญชี', updatedAt:1}, {id:'s2', name:'ชื่อผู้ตรวจสอบ ตัวอย่าง', position:'ครู', role:'ผู้ตรวจสอบ', updatedAt:1}, {id:'s3', name:'ชื่อผู้อำนวยการ ตัวอย่าง', position:'ผู้อำนวยการโรงเรียน', role:'ผู้อำนวยการโรงเรียน', updatedAt:1}];
+  let c = 1; const T = o => ({id:'d' + c, createdAt:c++, updatedAt:c, note:'', items:[], method:'cash', ...o});
+  const I = (...pairs) => { const r = []; for(let i = 0; i < pairs.length; i += 2) r.push({fundId:pairs[i], amount:Math.round(pairs[i+1]*100)}); return r; };
+  d.txns = [
+    T({kind:'in', date:'2026-10-01', docNo:'บร29ก30830/2-7', desc:'ค่าเช่าโรงอาหาร', items:I('r_misc',600), accountId:'cash'}),
+    T({kind:'in', date:'2026-10-01', docNo:'บร29ก30830/1', desc:'ค่าบำรุงการศึกษา ภาคเรียนที่ 1 ปีการศึกษา 2569', items:I('r_sci',2000,'r_staff',300,'r_expert',500,'r_util',800), accountId:'cash'}),
+    T({kind:'xfer', date:'2026-10-02', docNo:'', desc:'นำเงินสดฝากธนาคาร', fromId:'cash', toId:'b_rev', items:I('r_misc',600,'r_sci',2000,'r_staff',300,'r_expert',500,'r_util',800)}),
+    T({kind:'out', date:'2026-10-05', docNo:'บค.1/2570', desc:'ค่าพนักงานรักษาความปลอดภัย เดือนกันยายน', items:I('r_staff',9000), accountId:'b_rev', method:'transfer', payType:'voucher'}),
+    T({kind:'out', date:'2026-10-05', docNo:'บค.2/2570', desc:'ค่าจ้างแม่บ้าน เดือนกันยายน', items:I('r_staff',7920), accountId:'b_rev', method:'transfer', payType:'voucher'}),
+    T({kind:'in', date:'2026-10-15', docNo:'บร29ก30832/3', desc:'ค่าน้ำประปา เดือนกันยายน', payer:'บริษัท ซันดิว', items:I('r_misc',32), accountId:'cash'}),
+    T({kind:'out', date:'2026-10-15', docNo:'ที่154/2569', desc:'บันทึกข้อความปรับปรุงยอด (ประกันสัญญา)', items:I('f_bond',24850), accountId:'g_bond', method:'transfer', payType:'voucher'}),
+    T({kind:'in', date:'2026-10-15', docNo:'ที่155/2569', desc:'บันทึกข้อความปรับยอดดอกเบี้ยฝากประจำ', items:I('f_fix',24.12), accountId:'b_fix', method:'transfer'}),
+    T({kind:'out', date:'2026-10-20', docNo:'บค.3/2570', desc:'ค่าวัสดุสำนักงาน', vendorId:'v2', items:I('f_head',3450.50), accountId:'b_sub', method:'cheque', chequeNo:'0001234', payType:'voucher', chequeCleared:true, chequeClearedDate:'2026-10-22'}),
+    T({kind:'out', date:'2026-10-21', docNo:'บค.4/2570', desc:'ยืมเงินไปจัดกิจกรรมทัศนศึกษา', vendorId:'v3', items:I('f_act',12000), accountId:'b_sub', method:'transfer', payType:'loan', loanCleared:true, loanClearedDate:'2026-10-28'}),
+    T({kind:'in', date:'2026-10-28', docNo:'บร29ก30830/27', desc:'ค่าบำรุงการศึกษา ภาคเรียนที่ 1 ปีการศึกษา 2569', items:I('r_sci',2500), accountId:'cash'}),
+    T({kind:'out', date:'2026-11-02', docNo:'บค.5/2570', desc:'ยืมเงินไปอบรมพัฒนาครู', vendorId:'v3', items:I('f_head',5000), accountId:'b_sub', method:'transfer', payType:'loan'}),
+  ];
+  d.meta = {savedAt:0, savedBy:'ข้อมูลตัวอย่าง'};
+  return d;
+}
+
+/* ---------- สถานะหน้าจอ ---------- */
+const V = {tab:'entry', period:'all', fundId:null, acctId:'cash', master:'funds', mEdit:null, search:'', F:null, cashView:'form', dailyDate:null};
+function resetUI(){
+  V.F = newForm('in'); V.mEdit = null; V.fundId = funds()[0]?.id; V.acctId = banks()[0]?.id || 'cash';
+  const last = fyTxns().slice(-1)[0]; V.dailyDate = last ? last.date : (fyOf(todayISO()) === D.fy ? todayISO() : fyRange(D.fy).start);
+}
+function newForm(kind, keep){
+  const f0 = leafFunds()[0]?.id || '';
+  return {kind, id:null, date: keep?.date || beOf(todayISO()), docNo:'', autoDoc:true, voucherNo:'', autoVoucher:true, useVoucher:false,
+    rBook: keep?.rBook ?? (rcptBooks()[0] || ''), rNo:'',
+    desc:'', payer:'', vendor:'', projectId:'', accountId: keep?.accountId || (kind === 'in' ? 'cash' : (findIn('funds', f0)?.acctId || banks()[0]?.id || 'cash')),
+    method: 'transfer', payType:'voucher', chequeNo:'', items:[{fundId: f0, amount:''}],
+    fromId:'cash', toId: banks()[0]?.id || 'cash', amount:'', note:''};
+}
+function formFromTxn(t){
+  const r = t.kind === 'in' ? rcptParse(t.docNo) : null;
+  return {kind:t.kind, id:t.id, date:beOf(t.date), docNo:t.docNo||'', autoDoc:false, voucherNo:t.voucherNo||'', autoVoucher:false, useVoucher:!!t.voucherNo,
+    rBook: r ? r.book : '', rNo: r ? (r.to > r.from ? `${r.from}-${r.to}` : String(r.from)) : (t.docNo||''),
+    desc:t.desc||'', payer:t.payer||'', vendor:vendorName(t.vendorId), projectId:t.projectId||'', accountId:t.accountId||'cash',
+    method:t.method||'transfer', payType:t.payType||'voucher', chequeNo:t.chequeNo||'', items:t.items.length ? t.items.map(i => ({fundId:i.fundId, amount:plainMoney(i.amount)})) : [{fundId:leafFunds()[0]?.id||'', amount:''}],
+    fromId:t.fromId||'cash', toId:t.toId||banks()[0]?.id||'cash', amount:'', note:t.note||''};
+}
+
+/* ---------- หน้าจอ ---------- */
+function render(){
+  S.pendingRender = false;
+  const ae = document.activeElement; let sel = null, pos = null;
+  if(ae && ae !== document.body){
+    if(ae.dataset?.f) sel = `[data-f="${ae.dataset.f}"]`; else if(ae.dataset?.v) sel = `[data-v="${ae.dataset.v}"]`; else if(ae.dataset?.m) sel = `[data-m="${ae.dataset.m}"]`; else if(ae.id) sel = '#' + ae.id;
+    try{ pos = ae.selectionStart; }catch{}
+  }
+  $('#app').innerHTML = S.mode === 'none' ? welcomeHTML() : shellHTML();
+  if(sel){ const el = document.querySelector(sel); if(el){ el.focus(); try{ if(pos != null) el.setSelectionRange(pos, pos); }catch{} } }
+}
+/* เลขรุ่นอยู่ที่ <meta name="app-version"> (ตัวอัปเดต .bat อ่านค่านี้เพื่อเทียบรุ่น) */
+const APP_VER = document.querySelector('meta[name="app-version"]')?.content || '?';
+const APP_DATE = document.querySelector('meta[name="app-date"]')?.content || '';
+const CREDIT = `<footer class="credit">โปรแกรมทะเบียนคุมเงิน รุ่น ${APP_VER}${APP_DATE ? ` (${APP_DATE})` : ''} · จัดทำโดย ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม</footer>`;
+function welcomeHTML(){
+  return `<header><h1>ทะเบียนคุมเงิน</h1><span class="sp"></span></header><main><div class="card welcome">
+  <h2>เริ่มใช้งาน</h2>
+  <p>โปรแกรมเก็บข้อมูลเป็นไฟล์ในโฟลเดอร์ <b>ทะเบียนคุมเงิน</b> (โฟลเดอร์เดียวกับไฟล์โปรแกรมนี้) ซึ่ง Google Drive ซิงก์ให้ทั้งโน้ตบุ๊กที่ทำงานและคอมที่บ้าน</p>
+  <div style="max-width:420px;margin:12px 0"><label>ชื่อเครื่องนี้ (ใช้บอกว่าบันทึกจากเครื่องไหน)</label><input id="machineIn" data-machine value="${esc(S.machine)}" placeholder="เช่น โน้ตบุ๊กที่ทำงาน / คอมที่บ้าน"></div>
+  ${hasFS ? (S.storedRoot
+      ? `<button class="btn pri big" data-act="reconnect">เปิดโฟลเดอร์ “${esc(S.storedRoot.name)}”</button><button class="btn" data-act="pick">เลือกโฟลเดอร์อื่น</button>
+         <p class="mut">เบราว์เซอร์จะถามสิทธิ์แก้ไขไฟล์ ให้กด “แก้ไขไฟล์” หรือ “อนุญาตทุกครั้ง”</p>`
+      : `<button class="btn pri big" data-act="pick">เลือกโฟลเดอร์ ทะเบียนคุมเงิน</button>
+         <p class="mut">ครั้งแรกของแต่ละเครื่อง: กดปุ่มแล้วเลือกโฟลเดอร์ <b>ทะเบียนคุมเงิน</b> ใน Google Drive จากนั้นกด “แก้ไขไฟล์/อนุญาต” เมื่อเบราว์เซอร์ถาม (ครั้งต่อไปกดปุ่มเดียว)</p>`)
+    : `<div class="banner warn">เบราว์เซอร์นี้เขียนไฟล์ลงโฟลเดอร์โดยตรงไม่ได้ — กรุณาเปิดไฟล์นี้ด้วย <b>Google Chrome</b> หรือ <b>Microsoft Edge</b></div>
+       <button class="btn" data-act="useLocal">ใช้ชั่วคราวแบบเก็บในเบราว์เซอร์ (ไม่ซิงก์ข้ามเครื่อง)</button>`}
+  <hr><button class="btn" data-act="demo">ลองใช้ด้วยข้อมูลตัวอย่าง (ไม่บันทึกอะไรลงไฟล์)</button>
+  </div></main>${CREDIT}`;
+}
+const TABS = [['entry','บันทึกรายการ'],['list','รายการทั้งหมด'],['cash','สมุดเงินสด'],['fund','ทะเบียนคุมแยกประเภท'],['bank','ทะเบียนเงินฝาก / เงินสด'],['daily','รายงานคงเหลือประจำวัน'],['cheque','ทะเบียนคุมเช็ค'],['loan','ทะเบียนเงินยืม'],['sum','สรุป / ตรวจยอด'],['master','ข้อมูลหลัก'],['file','ไฟล์ / ตั้งค่า']];
+function shellHTML(){
+  const yearSel = S.mode === 'fs' && S.years.length > 1
+    ? `<select id="yearSel">${S.years.map(y => `<option${y === D.fy ? ' selected' : ''}>${y}</option>`).join('')}</select>` : `<b>${D.fy}</b>`;
+  return `<header><h1>ทะเบียนคุมเงิน</h1><span class="school">${esc(D.settings.school || '(ยังไม่ได้ตั้งชื่อโรงเรียน — ตั้งที่ ไฟล์ / ตั้งค่า)')}</span><span class="sp"></span>
+    <span>ปีงบประมาณ ${yearSel}</span><span class="status ${S.statusCls}" id="status">${esc(S.status)}</span>
+    <span class="mach">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span><button class="btn sm" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button></header>
+  <nav>${TABS.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${V.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
+  <main>${bannersHTML()}${VIEWS[V.tab]()}</main>${CREDIT}`;
+}
+function bannersHTML(){
+  let h = '';
+  h += `<div id="updBanner">${updBannerHTML()}</div>`;
+  if(S.mode === 'demo') h += `<div class="banner info">โหมดทดลอง: ใช้ข้อมูลตัวอย่าง ไม่บันทึกลงไฟล์ — ปิดหน้านี้หรือกด <button class="btn sm" data-act="reload">ออกจากโหมดทดลอง</button></div>`;
+  if(S.mode === 'local') h += `<div class="banner warn">กำลังเก็บข้อมูลในเบราว์เซอร์เครื่องนี้เท่านั้น (ไม่ซิงก์ผ่าน Google Drive) — เปิดด้วย Chrome หรือ Edge เพื่อใช้ไฟล์ในโฟลเดอร์</div>`;
+  if(S.mode === 'fs' && !S.machine) h += `<div class="banner info">ตั้งชื่อเครื่องนี้ได้ที่เมนู <b>ไฟล์ / ตั้งค่า</b> เพื่อให้รู้ว่าบันทึกจากเครื่องไหน</div>`;
+  if(S.conflicts.length) h += `<div class="banner err">พบไฟล์ข้อมูลซ้ำที่ Google Drive สร้างขึ้นเมื่อแก้พร้อมกันสองเครื่อง: ${S.conflicts.map(n => `<b>${esc(n)}</b> <button class="btn sm" data-act="mergeConflict" data-name="${esc(n)}">รวมเข้าข้อมูลปัจจุบัน</button>`).join(' ')}</div>`;
+  return h;
+}
+function periodSel(){
+  return `<div><label>ช่วงเวลา</label><select data-v="period"><option value="all"${V.period === 'all' ? ' selected' : ''}>ทั้งปีงบประมาณ ${D.fy}</option>${FY_MONTHS.map((m, i) => `<option value="${i}"${String(V.period) === String(i) ? ' selected' : ''}>${monthRange(D.fy, i).label}</option>`).join('')}</select></div>`;
+}
+function repView(models, what, extra = ''){
+  return `<div class="toolbar no-print">${periodSel()}${extra}<span class="sp"></span><button class="btn" data-act="xlsx" data-what="${what}">⬇ ส่งออก Excel</button><button class="btn" data-act="print">พิมพ์</button></div>`
+    + models.map(m => `<div class="card${m.pageBreak ? ' pb' : ''}"><h2>${esc(m.title)}</h2>${subHTML(m)}${tableHTML(m)}</div>`).join('');
+}
+/* withParents: ใช้ในหน้าทะเบียน (เลือกดูหัวหมวดรวมทุกหมวดย่อยได้)  ไม่ใส่: ใช้ในฟอร์มบันทึก (เลือกได้เฉพาะหมวดย่อย) */
+function fundOptions(sel, withParents, blank){
+  const g = {}; for(const f of (withParents ? funds() : leafFunds())) (g[f.group || 'อื่น ๆ'] ||= []).push(f);
+  const lab = f => isParent(f.id) ? `${f.name} (ทุกหมวด)` : f.parentId ? `${withParents ? '   ' : fundName(f.parentId) + ' – '}${f.name}` : f.name;
+  return (blank ? `<option value=""${!sel ? ' selected' : ''}>— ${blank} —</option>` : '')
+    + Object.entries(g).map(([k, fs]) => `<optgroup label="${esc(k)}">${fs.map(f => `<option value="${f.id}"${f.id === sel ? ' selected' : ''}>${esc(lab(f))}</option>`).join('')}</optgroup>`).join('');
+}
+const acctOptions = (sel, list = accts()) => list.map(a => `<option value="${a.id}"${a.id === sel ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
+
+const VIEWS = {
+  entry(){
+    const F = V.F, iso = parseBE(F.date), fy = iso ? fyOf(iso) : null;
+    const kinds = [['in','รับเงิน'],['out','จ่ายเงิน'],['xfer','ฝาก / ถอน / โอน']];
+    let h = `<div class="entry"><div class="card">
+      <h2>${F.id ? 'แก้ไขรายการ' : 'บันทึกรายการ'} <span class="mut">— คีย์ครั้งเดียว ลงทุกทะเบียนอัตโนมัติ</span></h2>
+      <div class="seg">${kinds.map(([k, l]) => `<button data-act="kind" data-k="${k}" class="${F.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="grid g4">
+        <div><label>วันที่ (พ.ศ.) วว/ดด/ปปปป</label><input data-f="date" value="${esc(F.date)}" autocomplete="off"><div class="hint" id="eDateHint">${dateHint(F)}</div></div>`;
+    if(F.kind === 'in'){
+      const bks = rcptBooks();
+      h += `<div><label>ใบเสร็จเล่มที่</label><input data-f="rBook" list="bookList" value="${esc(F.rBook)}" placeholder="เช่น 29ก30830" autocomplete="off"><datalist id="bookList">${bks.map(b => `<option value="${esc(b)}">`).join('')}</datalist></div>
+        <div><label>เลขที่ ${F.autoDoc ? '(ถัดไปอัตโนมัติ)' : `<a href="#" data-act="autoDoc">ใช้เลขถัดไป</a>`}</label><input data-f="rNo" id="eRNo" value="${esc(F.autoDoc ? nextRcptNo(F.rBook, F.id) : F.rNo)}" placeholder="เช่น 1 หรือ 2-7"><div class="hint" id="eDocHint">${esc(docPreview(F))}</div></div>`;
+      h += `<div><label>รับเข้า</label><select data-f="accountId">${acctOptions(F.accountId)}</select></div>`;
+    } else if(F.kind === 'out'){
+      h += `<div><label>เลขที่ ${esc(payPrefix())}. ${F.autoDoc ? '(อัตโนมัติ)' : `<a href="#" data-act="autoDoc">ใช้เลขอัตโนมัติ</a>`}</label><input data-f="docNo" id="eDoc" value="${esc(F.autoDoc ? autoDocNo(F) : F.docNo)}"></div>`;
+      h += `<div><label><input type="checkbox" data-f="useVoucher" style="width:auto"${F.useVoucher ? ' checked' : ''}> ฎีกาที่ ${F.useVoucher && !F.autoVoucher ? `<a href="#" data-act="autoVoucher">อัตโนมัติ</a>` : ''}</label>${F.useVoucher ? `<input data-f="voucherNo" id="eVoucher" value="${esc(F.autoVoucher ? autoVoucherNo(F) : F.voucherNo)}">` : '<div class="hint">ไม่ออกเลขฎีกา</div>'}</div>`;
+      h += `<div><label>จ่ายจาก</label><select data-f="accountId">${acctOptions(F.accountId)}</select></div>`;
+    } else {
+      h += `<div><label>จาก</label><select data-f="fromId">${acctOptions(F.fromId)}</select></div>
+            <div><label>ไปยัง</label><select data-f="toId">${acctOptions(F.toId)}</select></div>
+            <div><label>เลขที่อ้างอิง (ถ้ามี)</label><input data-f="docNo" value="${esc(F.docNo)}" placeholder="เช่น เลขใบนำฝาก"></div>`;
+    }
+    h += `</div>`;
+    h += `<div class="grid g4"><div class="span${F.kind === 'xfer' ? 3 : 2}"><label>รายการ</label><input data-f="desc" value="${esc(F.desc)}" placeholder="${F.kind === 'xfer' ? esc(xferDesc(F)) : F.kind === 'in' ? 'เช่น รับเงินอุดหนุนค่าจัดการเรียนการสอน' : 'เช่น จ่ายค่าวัสดุการศึกษา'}"></div>`;
+    if(F.kind === 'in') h += `<div class="span2"><label>รับจาก (ถ้ามี)</label><input data-f="payer" value="${esc(F.payer)}"></div>`;
+    if(F.kind === 'out') h += `<div><label>${F.payType === 'loan' ? 'ผู้ยืม' : 'จ่ายให้ (ร้านค้า/ผู้รับเงิน)'}</label><input data-f="vendor" list="vendorList" value="${esc(F.vendor)}" placeholder="พิมพ์ชื่อ — ถ้าไม่มีจะเพิ่มให้"><datalist id="vendorList">${D.vendors.map(v => `<option value="${esc(v.name)}">`).join('')}</datalist></div>
+      <div><label>โครงการ (ถ้ามี)</label><select data-f="projectId"><option value="">— ไม่ระบุ —</option>${D.projects.map(p => `<option value="${p.id}"${p.id === F.projectId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>`;
+    h += `</div>`;
+    if(F.kind === 'out'){
+      h += `<div class="grid g4"><div><label>ลักษณะการจ่าย (ช่องจ่ายในทะเบียน)</label><select data-f="payType"><option value="voucher"${F.payType !== 'loan' ? ' selected' : ''}>จ่ายตามใบสำคัญ</option><option value="loan"${F.payType === 'loan' ? ' selected' : ''}>ให้ยืมเงิน (ลูกหนี้)</option></select></div>`;
+      if(F.accountId !== 'cash') h += `<div><label>วิธีจ่าย</label><select data-f="method"><option value="transfer"${F.method !== 'cheque' ? ' selected' : ''}>โอน / หักบัญชี / ถอนเงินสด</option><option value="cheque"${F.method === 'cheque' ? ' selected' : ''}>เช็ค</option></select></div>
+        ${F.method === 'cheque' ? `<div><label>เช็คเลขที่</label><input data-f="chequeNo" value="${esc(F.chequeNo)}"></div>` : ''}`;
+      h += `</div>`;
+    }
+    {
+      h += `<label>${F.kind === 'xfer' ? 'ประเภทเงินที่ฝาก / ถอน / โอน และจำนวนเงิน' : 'ประเภทเงิน และจำนวนเงิน (แยกได้หลายประเภทในรายการเดียว เช่น ค่าบำรุงการศึกษาแยกหลายหมวด)'}</label><table class="items">${F.items.map((it, i) => `<tr>
+        <td style="width:60%"><select data-f="items.${i}.fundId">${fundOptions(it.fundId, false, F.kind === 'xfer' ? 'ไม่ระบุประเภทเงิน' : '')}</select></td>
+        <td><input class="money" data-f="items.${i}.amount" value="${esc(it.amount)}" inputmode="decimal" placeholder="0.00"></td>
+        <td style="width:40px">${F.items.length > 1 ? `<button class="btn sm danger" data-act="delItem" data-i="${i}">✕</button>` : ''}</td></tr>`).join('')}
+        <tr><td><button class="btn sm" data-act="addItem">+ เพิ่มประเภทเงิน</button></td><td class="money"><b id="eTotal">${totalText(F)}</b></td><td></td></tr></table>`;
+      const kids = F.kind !== 'xfer' && F.items.map(it => findIn('funds', it.fundId)?.parentId).find(Boolean);
+      if(kids && F.items.length === 1) h += `<p class="mut no-print">เงินรายได้แยกหมวด: กด <button class="btn sm" data-act="splitRev" data-p="${kids}">เพิ่มทุกหมวดของ ${esc(fundName(kids))}</button> แล้วกรอกเฉพาะหมวดที่มียอด (หมวดที่เว้นว่างจะถูกตัดออกตอนบันทึก)</p>`;
+    }
+    h += `<div class="grid"><div><label>หมายเหตุ</label><input data-f="note" value="${esc(F.note)}"></div></div>
+      <div><span class="mut">จะลงใน: </span><span id="eTargets">${targetsOf(F).map(t => `<span class="pill">${esc(t)}</span>`).join('')}</span></div>
+      <hr><button class="btn pri big" data-act="saveTxn">${F.id ? 'บันทึกการแก้ไข' : 'บันทึก'}</button> <span class="mut">(Ctrl+Enter)</span>
+      ${F.id ? `<button class="btn" data-act="cancelEdit">ยกเลิกแก้ไข</button> <button class="btn danger" data-act="delTxn" data-id="${F.id}">ลบรายการนี้</button>` : `<button class="btn" data-act="clearForm">ล้างฟอร์ม</button>`}
+      </div>`;
+    // แผงขวา
+    const end = balancesBefore('9999-12-31');
+    h += `<div><div class="card"><h2>ยอดคงเหลือขณะนี้</h2>${accts().map(a => `<div class="bal"><span>${esc(a.name)}</span><b class="${end.acct[a.id] < 0 ? 'k-out' : ''}">${fmt(end.acct[a.id]||0)}</b></div>`).join('')}
+      <div class="bal"><span><b>รวม</b></span><b>${fmt(sum(Object.values(end.acct)))}</b></div></div>
+      <div class="card recent"><h2>บันทึกล่าสุด</h2>${D.txns.slice().sort((a, b) => (b.updatedAt||0) - (a.updatedAt||0)).slice(0, 8).map(t =>
+        `<div><span class="k-${t.kind}">${t.kind === 'in' ? 'รับ' : t.kind === 'out' ? 'จ่าย' : 'โอน'}</span><span class="d" title="${esc(t.desc)}">${esc(t.docNo || thDate(t.date))} ${esc(t.desc)}</span><span class="money">${fmt(txnTotal(t))}</span><button class="btn sm" data-act="editTxn" data-id="${t.id}">แก้</button></div>`).join('') || '<p class="mut">ยังไม่มีรายการ</p>'}</div></div></div>`;
+    return h;
+  },
+  list(){
+    return `<div class="toolbar no-print">${periodSel()}<div style="min-width:280px"><label>ค้นหา</label><input data-v="search" value="${esc(V.search)}" placeholder="เลขที่ รายการ ร้านค้า จำนวนเงิน…"></div><span class="sp"></span>
+      <button class="btn" data-act="xlsx" data-what="list">⬇ ส่งออก Excel</button><button class="btn" data-act="print">พิมพ์</button></div>
+      <div class="subnav no-print">${LIST_KINDS.map(([k, l]) => `<button data-act="lkind" data-k="${k}" class="${(V.listKind||'') === k ? 'on' : ''}">${l} (${fyTxns().filter(t => listKindOk(t, k)).length})</button>`).join('')}</div>
+      <div class="card">${tableHTML(listModel(V.period, V.search, true, V.listKind))}</div>`;
+  },
+  cash(){
+    const sw = `<div><label>รูปแบบ</label><select data-v="cashView"><option value="form"${V.cashView === 'form' ? ' selected' : ''}>สมุดเงินสด (ตามแบบ หน้าละวัน)</option><option value="split"${V.cashView === 'split' ? ' selected' : ''}>สรุป แยกเงินสด / เงินฝาก</option></select></div>`;
+    return V.cashView === 'split' ? repView([cashSplitModel(V.period)], 'cashsplit', sw) : repView(cashModels(V.period), 'cash', sw);
+  },
+  fund(){
+    if(!findIn('funds', V.fundId)) V.fundId = funds()[0]?.id;
+    return repView([fundModel(V.fundId, V.period)], 'fund', `<div style="min-width:340px"><label>ประเภทเงิน</label><select data-v="fundId">${fundOptions(V.fundId, true)}</select></div>`);
+  },
+  daily(){
+    const dates = [...new Set(fyTxns().map(t => t.date))];
+    const extra = `<div><label>ณ วันที่ (พ.ศ.)</label><input id="dailyIn" value="${esc(beOf(V.dailyDate))}" style="width:140px"></div>
+      <div><label>วันที่มีรายการ</label><select data-v="dailyDate"><option value="">— เลือก —</option>${dates.slice().reverse().map(d => `<option value="${d}"${d === V.dailyDate ? ' selected' : ''}>${thDate(d)}</option>`).join('')}</select></div>`;
+    const m = dailyModel(V.dailyDate);
+    return `<div class="toolbar no-print">${extra}<span class="sp"></span><button class="btn" data-act="xlsx" data-what="daily">⬇ ส่งออก Excel (วันนี้)</button><button class="btn" data-act="xlsx" data-what="dailymonth" title="หนึ่งชีตต่อวัน ทุกวันรวมวันหยุด">⬇ ส่งออกทั้งเดือน (ทุกวัน)</button><button class="btn" data-act="print">พิมพ์</button></div>
+      <div class="card daily"><h2>${esc(m.title)}</h2>${subHTML(m)}${tableHTML(m)}</div>`;
+  },
+  loan(){ return repView([loanModel(V.period, true)], 'loan'); },
+  bank(){
+    if(!findIn('accounts', V.acctId)) V.acctId = 'cash';
+    return repView([acctModel(V.acctId, V.period)], 'bank', `<div style="min-width:260px"><label>บัญชี</label><select data-v="acctId">${acctOptions(V.acctId)}</select></div>`);
+  },
+  cheque(){ return repView([chequeModel(V.period, true)], 'cheque'); },
+  sum(){
+    const checks = runChecks();
+    let h = repView(sumModels(V.period), 'sum');
+    h += `<div class="card"><h2>ตรวจยอดกระทบ</h2><ul class="checks">${checks.map(c => `<li class="${c.lv}">${esc(c.t)}</li>`).join('')}</ul></div>`;
+    h += `<div class="card no-print"><h2>กระทบยอดเงินฝากธนาคารกับ statement</h2><p class="mut">กรอกยอดคงเหลือตามสมุดบัญชี/statement ธนาคาร ณ วันที่ใด ๆ โปรแกรมจะหักเช็คที่ยังไม่ขึ้นเงินแล้วเทียบกับยอดตามทะเบียนเงินฝาก</p>
+      <table class="rep"><thead><tr><th>บัญชี</th><th>ณ วันที่ (พ.ศ.)</th><th>ยอดตาม statement</th><th></th><th>ยอดตามบัญชี</th><th>เช็คค้างขึ้นเงิน</th><th>ผลต่าง</th></tr></thead><tbody>
+      ${banks().map(b => { const r = bankRec(b); return `<tr><td>${esc(b.name)}</td>
+        <td><input id="stD_${b.id}" value="${esc(beOf(b.stmtDate))}" placeholder="${esc(beOf(todayISO()))}" style="width:130px"></td>
+        <td><input id="stB_${b.id}" class="money" value="${b.stmtBalance != null && b.stmtBalance !== '' ? plainMoney(b.stmtBalance) || '0.00' : ''}" style="width:150px"></td>
+        <td><button class="btn sm pri" data-act="saveStmt" data-id="${b.id}">ตรวจ</button></td>
+        <td class="money">${r ? fmt(r.book) : ''}</td><td class="money">${r ? fmt(r.outstanding) : ''}</td>
+        <td class="money ${r && r.diff ? 'neg' : ''}">${r ? (r.diff ? fmt(r.diff) : '✓ ตรงกัน') : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="mut">ยังไม่มีบัญชีธนาคาร</td></tr>'}
+      </tbody></table></div>`;
+    return h;
+  },
+  master(){
+    const M = MASTER[V.master];
+    if(!V.mEdit || V.mEdit.coll !== V.master) V.mEdit = {coll:V.master, id:null, vals:{}};
+    const items = V.master === 'funds' ? funds() : V.master === 'accounts' ? accts() : D[V.master].slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'th'));
+    const ordered = V.master === 'funds' || V.master === 'accounts';
+    const show = (f, r) => f.type === 'money' ? fmt(r[f.k]||0) : f.type === 'select' ? (f.opts().find(o => o[0] === (r[f.k] ?? ''))?.[1] || AKIND[r[f.k]] || r[f.k] || '') : (r[f.k] || '');
+    let h = `<div class="subnav">${Object.entries(MASTER).map(([k, m]) => `<button data-act="mtab" data-k="${k}" class="${V.master === k ? 'on' : ''}">${m.title}</button>`).join('')}</div>`;
+    h += `<div class="card"><h2>${M.title}</h2>${M.help ? `<p class="mut">${M.help}</p>` : ''}${presetBtn()}<div class="tbl-wrap"><table class="rep"><thead><tr>${ordered ? '<th>ลำดับ</th>' : ''}${M.fields.map(f => `<th>${f.l}</th>`).join('')}<th>ใช้ใน</th><th class="act"></th></tr></thead><tbody>`;
+    items.forEach((r, i) => {
+      h += `<tr>${ordered ? `<td class="center">${r.id === 'cash' ? '' : `<button class="btn sm" data-act="mMove" data-id="${r.id}" data-d="-1">↑</button><button class="btn sm" data-act="mMove" data-id="${r.id}" data-d="1">↓</button>`}</td>` : ''}
+        ${M.fields.map(f => `<td class="${f.type === 'money' ? 'money' : ''}">${esc(show(f, r))}</td>`).join('')}<td class="center">${usage(V.master, r.id) || ''}</td>
+        <td class="act"><button class="btn sm" data-act="mEdit" data-id="${r.id}">แก้ไข</button> ${r.id === 'cash' ? '' : `<button class="btn sm danger" data-act="mDel" data-id="${r.id}">ลบ</button>`}</td></tr>`;
+    });
+    if(!items.length) h += `<tr><td colspan="${M.fields.length + 3}" class="center mut">ยังไม่มีข้อมูล</td></tr>`;
+    const bfRow = V.master === 'funds' || V.master === 'accounts';
+    if(bfRow){
+      const tot = sum(D[V.master].map(x => x.bf));
+      h += `<tr class="total">${ordered ? '<td></td>' : ''}${M.fields.map(f => `<td class="${f.type === 'money' ? 'money' : ''}">${f.type === 'money' ? fmt(tot) : f.k === 'name' ? 'รวมยอดยกมา' : ''}</td>`).join('')}<td></td><td></td></tr>`;
+    }
+    h += `</tbody></table></div>`;
+    if(bfRow){
+      const fb = sum(D.funds.map(f => f.bf)), ab = sum(D.accounts.map(a => a.bf));
+      h += `<p class="${fb === ab ? 'k-in' : 'k-out'}">${fb === ab ? '✓' : '✗'} ยอดยกมารวมประเภทเงิน ${fmt(fb)} ${fb === ab ? '=' : '≠'} ยอดยกมาเงินสด+เงินฝาก ${fmt(ab)}</p>`;
+    }
+    const e = V.mEdit;
+    h += `<hr><h3>${e.id ? 'แก้ไข' : 'เพิ่ม'}${M.title}</h3><div class="grid g4">${M.fields.map(f => {
+      const v = e.vals[f.k] ?? '';
+      if(f.type === 'select') return `<div><label>${f.l}</label><select data-m="${f.k}">${f.noBlank ? '' : '<option value="">— ไม่ระบุ —</option>'}${f.opts().map(([val, lab]) => `<option value="${esc(val)}"${val === v ? ' selected' : ''}>${esc(lab)}</option>`).join('')}</select></div>`;
+      return `<div class="${f.wide ? 'span2' : ''}"><label>${f.l}${f.req ? ' *' : ''}</label><input data-m="${f.k}" value="${esc(v)}" ${f.type === 'money' ? 'class="money" inputmode="decimal"' : ''} ${f.list ? `list="dl_${f.k}"` : ''}>${f.list ? `<datalist id="dl_${f.k}">${f.list().map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}</div>`;
+    }).join('')}</div><button class="btn pri" data-act="mSave">${e.id ? 'บันทึกการแก้ไข' : 'เพิ่ม'}</button> ${e.id ? '<button class="btn" data-act="mCancel">ยกเลิก</button>' : ''}</div>`;
+    return h;
+  },
+  file(){
+    const m = D.meta || {};
+    let h = `<div class="card"><h2>ตั้งค่า</h2><div class="grid g2">
+      <div><label>ชื่อโรงเรียน</label><input data-s="school" value="${esc(D.settings.school)}"></div>
+      <div><label>อำเภอ / จังหวัด (บรรทัด “ส่วนราชการ” ในรายงานคงเหลือประจำวัน)</label><input data-s="office" value="${esc(D.settings.office||'')}"></div>
+      <div><label>คำนำหน้าเลขที่เอกสารจ่าย (เช่น บค → บค.1/${D.fy})</label><input data-s="payPrefix" value="${esc(D.settings.payPrefix||'บค')}"></div>
+      <div><label>ชื่อเครื่องนี้ (เก็บเฉพาะเครื่องนี้)</label><input data-machine value="${esc(S.machine)}" placeholder="เช่น โน้ตบุ๊กที่ทำงาน / คอมที่บ้าน"></div></div></div>`;
+    h += `<div class="card"><h2>ไฟล์ข้อมูล</h2>`;
+    if(S.mode === 'fs') h += `<p>โฟลเดอร์: <b>${esc(S.root?.name)}</b> · ไฟล์: <b>ข้อมูล/${esc(S.fileName)}</b></p>
+      <p class="mut">บันทึกล่าสุด: ${m.savedAt ? new Date(m.savedAt).toLocaleString('th-TH') : '-'} จาก “${esc(m.savedBy||'-')}” · สำรองอัตโนมัติวันละครั้งที่ ข้อมูล/สำรอง/ · ไฟล์ Excel ที่ส่งออกอยู่ใน ส่งออก/</p>
+      <button class="btn" data-act="checkNow">ตรวจหาการแก้ไขจากเครื่องอื่นตอนนี้</button> <button class="btn" data-act="pick">เปลี่ยนโฟลเดอร์</button>`;
+    else if(S.mode === 'local') h += `<p>เก็บในเบราว์เซอร์เครื่องนี้ (ไม่ซิงก์)</p>`;
+    else h += `<p>โหมดทดลอง — ไม่บันทึก</p><button class="btn" data-act="reload">ออกจากโหมดทดลอง</button>`;
+    h += `<hr><button class="btn" data-act="downloadJson">ดาวน์โหลดสำเนาข้อมูล (.json)</button> <button class="btn" data-act="importJson">รวมข้อมูลจากไฟล์ .json</button>
+      <p class="mut">“รวมข้อมูล” จะรวมรายการตาม id ไม่ลบของเดิม ใช้ได้กับไฟล์สำรองหรือไฟล์ซ้ำจาก Google Drive</p></div>`;
+    h += `<div class="card"><h2>รุ่นโปรแกรม</h2><p>ใช้อยู่: <b>รุ่น ${esc(APP_VER)}</b>${APP_DATE ? ` (${esc(APP_DATE)})` : ''}
+      ${U.info ? ` · มีรุ่นใหม่: <b>รุ่น ${esc(U.info.version)}</b>` : U.checkedAt ? ' · เป็นรุ่นล่าสุดแล้ว' : U.err ? ` · ตรวจไม่ได้ (${esc(U.err)})` : ''}</p>
+      <button class="btn" data-act="checkUpd">ตรวจหารุ่นใหม่</button>${U.info && S.mode === 'fs' ? ' <button class="btn pri" data-act="doUpdate">อัปเดตเลย</button>' : ''}
+      <p class="mut">โปรแกรมตรวจรุ่นใหม่ให้เองทุกครั้งที่เปิด (ต้องต่ออินเทอร์เน็ต) · อัปเดตแล้วข้อมูลไม่หาย โปรแกรมรุ่นเดิมสำรองไว้ที่ สำรองโปรแกรม/</p></div>`;
+    h += `<div class="card"><h2>ปีงบประมาณ</h2><p>ไฟล์นี้คือปีงบประมาณ <b>${D.fy}</b> (1 ต.ค. ${D.fy-1} – 30 ก.ย. ${D.fy})</p>
+      ${S.mode === 'fs' ? `<button class="btn" data-act="rollover">ขึ้นปีงบประมาณ ${D.fy+1} (ยกยอดคงเหลือไป)</button><p class="mut">สร้างไฟล์ ข้อมูล/ledger-${D.fy+1}.json โดยคัดลอกข้อมูลหลัก และตั้งยอดยกมาเท่ากับยอดคงเหลือปัจจุบันของปีงบ ${D.fy} — ไฟล์ปีเดิมยังอยู่ เลือกดูย้อนหลังได้ที่หัวโปรแกรม</p>` : ''}</div>`;
+    return h;
+  },
+};
+function dateHint(F){
+  const iso = parseBE(F.date);
+  if(!iso) return '<span class="bad">รูปแบบวันที่ไม่ถูกต้อง เช่น 8/12/2569</span>';
+  const fy = fyOf(iso);
+  return fy === D.fy ? `${thDate(iso)} · ปีงบ ${fy}` : `<span class="bad">${thDate(iso)} อยู่ในปีงบ ${fy} ไม่ใช่ปีงบ ${D.fy}</span>`;
+}
+function autoDocNo(F){ const iso = parseBE(F.date); return iso ? nextDoc(payPrefix(), fyOf(iso), F.id) : ''; }
+function docPreview(F){ const no = F.autoDoc ? nextRcptNo(F.rBook, F.id) : F.rNo; return no || F.rBook ? 'ที่เอกสาร: ' + rcptDoc(F.rBook, no) : ''; }
+function autoVoucherNo(F){ const iso = parseBE(F.date); return iso ? nextVoucher(fyOf(iso), F.id) : ''; }
+function xferDesc(F){
+  const a = findIn('accounts', F.fromId), b = findIn('accounts', F.toId);
+  if(a?.kind === 'cash' && b?.kind === 'bank') return 'นำเงินสดฝากธนาคาร';
+  if(a?.kind === 'bank' && b?.kind === 'cash') return 'ถอนเงินฝากธนาคาร';
+  return 'โอนเงินระหว่างบัญชี';
+}
+function totalText(F){ const t = sum(F.items.map(i => parseMoney(i.amount) || 0)); return 'รวม ' + fmt(t) + ' บาท'; }
+function targetsOf(F){
+  const r = ['สมุดเงินสด'];
+  if(F.kind === 'xfer'){
+    if(inCashBook(F.fromId) === inCashBook(F.toId)) r.length = 0;
+    r.push('ทะเบียน: ' + acctName(F.fromId), 'ทะเบียน: ' + acctName(F.toId));
+    for(const it of F.items) if(it.fundId) r.push('ทะเบียนคุม: ' + fundName(it.fundId));
+  }
+  else {
+    if(!inCashBook(F.accountId)) r.length = 0;
+    for(const it of F.items) if(it.fundId){ const f = findIn('funds', it.fundId); r.push('ทะเบียนคุม: ' + (f?.parentId ? fundName(f.parentId) + ' (หมวด ' + f.name + ')' : fundName(it.fundId))); }
+    r.push(F.accountId === 'cash' ? 'ทะเบียนเงินสด' : 'ทะเบียนเงินฝาก: ' + acctName(F.accountId));
+    if(F.kind === 'out' && F.accountId !== 'cash' && F.method === 'cheque') r.push('ทะเบียนคุมเช็ค');
+    if(F.kind === 'out' && F.payType === 'loan') r.push('ทะเบียนเงินยืม');
+  }
+  r.push('รายงานคงเหลือประจำวัน');
+  return [...new Set(r)];
+}
+function entryLive(){
+  const F = V.F;
+  const dh = $('#eDateHint'); if(dh) dh.innerHTML = dateHint(F);
+  const ed = $('#eDoc'); if(ed && F.autoDoc && document.activeElement !== ed) ed.value = autoDocNo(F);
+  const er = $('#eRNo'); if(er && F.autoDoc && document.activeElement !== er) er.value = nextRcptNo(F.rBook, F.id);
+  const eh = $('#eDocHint'); if(eh) eh.textContent = docPreview(F);
+  const ev = $('#eVoucher'); if(ev && F.autoVoucher && document.activeElement !== ev) ev.value = autoVoucherNo(F);
+  const et = $('#eTotal'); if(et) et.textContent = totalText(F);
+}
+
+/* ---------- ข้อมูลหลัก ---------- */
+const MASTER = {
+  funds:{title:'ประเภทเงิน', help:'ยอดยกมา = ยอดคงเหลือ ณ 1 ต.ค. ต้นปีงบประมาณ ผลรวมต้องเท่ากับยอดยกมาของเงินสด+เงินฝาก · “อยู่ในบัญชี” ใช้แยกคงเหลือ เงินสด/เงินฝากธนาคาร/เงินฝากส่วนราชการ ในทะเบียน · “อยู่ใต้หัวหมวด” ใช้ทำหมวดย่อย เช่น หมวดของเงินรายได้สถานศึกษา (หัวหมวดลงรายการเองไม่ได้)', fields:[
+    {k:'group', l:'กลุ่ม', list:() => [...new Set(['เงินอุดหนุน','เงินรายได้สถานศึกษา','เงินบริจาคมีวัตถุประสงค์','เงินบำรุง','เงินนอกงบประมาณอื่น','เงินรายได้แผ่นดิน','เงินงบประมาณ', ...D.funds.map(f => f.group).filter(Boolean)])]},
+    {k:'name', l:'ชื่อประเภทเงิน', req:1, wide:1},
+    {k:'parentId', l:'อยู่ใต้หัวหมวด', type:'select', opts:() => funds().filter(f => !f.parentId && f.id !== V.mEdit?.id).map(f => [f.id, f.name])},
+    {k:'cat', l:'คอลัมน์ในสมุดเงินสด', type:'select', opts:() => CATS},
+    {k:'acctId', l:'อยู่ในบัญชี', type:'select', opts:() => accts().map(a => [a.id, a.name])},
+    {k:'bf', l:'ยอดยกมา (บาท)', type:'money'}]},
+  accounts:{title:'เงินสด / บัญชีเงินฝาก', help:'“เงินสด” มีได้รายการเดียวและลบไม่ได้ · ชนิด “เงินฝากส่วนราชการ” เช่น สมุดคู่ฝากประกันสัญญา · ตั้ง “ไม่ลงสมุดเงินสด” สำหรับเงินที่ฝากไว้นอกโรงเรียนแต่ต้องแสดงในรายงานคงเหลือประจำวัน (เช่น ฝาก สพม.)', fields:[
+    {k:'name', l:'ชื่อสมุดบัญชี', req:1, wide:1}, {k:'kind', l:'ชนิด', type:'select', opts:() => [['bank','เงินฝากธนาคาร'],['gov','เงินฝากส่วนราชการ']]},
+    {k:'bank', l:'ธนาคาร / สาขา'}, {k:'number', l:'เลขที่บัญชี'},
+    {k:'noCash', l:'สมุดเงินสด', type:'select', opts:() => [['','ลงสมุดเงินสด'],['1','ไม่ลงสมุดเงินสด']], noBlank:1},
+    {k:'bf', l:'ยอดยกมา (บาท)', type:'money'},
+    {k:'rptOrder', l:'ลำดับในรายงานประจำวัน'},
+    {k:'rptNoCount', l:'นับเล่มสมุดคู่ฝาก', type:'select', opts:() => [['','นับ'],['1','ไม่นับ (แต่ยังแสดงยอด)']], noBlank:1},
+    {k:'rptSplit', l:'หมายเหตุรายงานประจำวัน', type:'select', opts:() => [['','—'],['1','แจกยอดตามประเภทเงิน']], noBlank:1},
+    {k:'rptName', l:'ชื่อในรายงานประจำวัน (ถ้าต่างจากชื่อสมุด)', wide:1}]},
+  vendors:{title:'ร้านค้า / ผู้รับเงิน', help:'ใช้ในหน้าบันทึกจ่าย และ (ระยะที่ 2) หนังสือรับรองการหักภาษี ณ ที่จ่าย', fields:[
+    {k:'name', l:'ชื่อร้าน / ผู้รับเงิน', req:1, wide:1}, {k:'taxId', l:'เลขประจำตัวผู้เสียภาษี'}, {k:'phone', l:'โทรศัพท์'}, {k:'address', l:'ที่อยู่', wide:1}]},
+  projects:{title:'โครงการ', help:'(ระยะที่ 2) จะมีทะเบียนคุมโครงการ แสดงงบประมาณ ใช้ไป และคงเหลือ', fields:[
+    {k:'name', l:'ชื่อโครงการ', req:1, wide:1}, {k:'fundId', l:'ใช้เงินประเภท', type:'select', opts:() => funds().map(f => [f.id, f.name])},
+    {k:'budget', l:'งบประมาณ (บาท)', type:'money'}, {k:'owner', l:'ผู้รับผิดชอบ'}]},
+  signers:{title:'ผู้ลงนาม', help:'ใช้ลงชื่อในเอกสาร Word (ระยะที่ 2)', fields:[
+    {k:'name', l:'ชื่อ-สกุล', req:1}, {k:'position', l:'ตำแหน่ง'},
+    {k:'role', l:'หน้าที่', type:'select', opts:() => ['ผู้ลงบัญชี','ผู้ตรวจสอบ','ผู้อำนวยการโรงเรียน','กรรมการเก็บรักษาเงิน','เจ้าหน้าที่การเงิน','ผู้จ่ายเงิน','อื่น ๆ'].map(x => [x, x])}]},
+};
+const presetBtn = () => (V.master === 'funds' || V.master === 'accounts') && !D.txns.length
+  ? `<p><button class="btn" data-act="preset">ตั้งประเภทเงินและสมุดบัญชีตามไฟล์ Excel เดิมของโรงเรียน (ยอดยกมา = 0 กรอกเองภายหลัง)</button></p>` : '';
+function usage(c, id){
+  let n = 0;
+  for(const t of D.txns){
+    if(c === 'funds' && t.items.some(i => i.fundId === id)) n++;
+    if(c === 'accounts' && (t.accountId === id || t.fromId === id || t.toId === id)) n++;
+    if(c === 'vendors' && t.vendorId === id) n++;
+    if(c === 'projects' && t.projectId === id) n++;
+  }
+  if(c === 'funds') n += D.projects.filter(p => p.fundId === id).length + D.funds.filter(f => f.parentId === id).length;
+  if(c === 'accounts') n += D.funds.filter(f => f.acctId === id).length;
+  return n;
+}
+
+/* ---------- การกระทำ ---------- */
+function setPath(obj, path, val){ const ks = path.split('.'); let o = obj; for(let i = 0; i < ks.length-1; i++) o = o[ks[i]]; o[ks[ks.length-1]] = val; }
+function toast(msg, ms = 3500){ const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms); }
+
+function saveTxn(){
+  const F = V.F, iso = parseBE(F.date);
+  if(!iso) return alert('วันที่ไม่ถูกต้อง (คีย์เป็น พ.ศ. เช่น 8/12/2569)');
+  if(fyOf(iso) !== D.fy) return alert(`วันที่ ${thDate(iso)} อยู่ในปีงบประมาณ ${fyOf(iso)}\nไฟล์ที่เปิดอยู่คือปีงบประมาณ ${D.fy}`);
+  const old = F.id ? findIn('txns', F.id) : null;
+  const t = {id:F.id || uid(), kind:F.kind, date:iso, desc:F.desc.trim(), note:F.note.trim(), createdAt:old?.createdAt || now(), items:[]};
+  // ประเภทเงิน + จำนวนเงิน (หลายบรรทัด: ตัดบรรทัดที่เว้นว่างออก)
+  const filled = F.items.filter(it => String(it.amount).trim() !== '');
+  if(!filled.length) return alert('กรุณากรอกจำนวนเงิน');
+  for(const it of filled){
+    const a = parseMoney(it.amount);
+    if(!it.fundId && F.kind !== 'xfer') return alert('กรุณาเลือกประเภทเงิน');
+    if(it.fundId && isParent(it.fundId)) return alert(`“${fundName(it.fundId)}” เป็นหัวหมวด กรุณาเลือกหมวดย่อย`);
+    if(!(a > 0)) return alert(`จำนวนเงินของ “${it.fundId ? fundName(it.fundId) : 'ไม่ระบุประเภทเงิน'}” ไม่ถูกต้อง`);
+    const ex = t.items.find(x => x.fundId === it.fundId); if(ex) ex.amount += a; else t.items.push({fundId:it.fundId, amount:a});
+  }
+  if(F.kind === 'xfer'){
+    t.fromId = F.fromId; t.toId = F.toId; t.docNo = F.docNo.trim();
+    if(t.fromId === t.toId) return alert('บัญชีต้นทางและปลายทางต้องไม่ใช่บัญชีเดียวกัน');
+    if(!t.desc) t.desc = xferDesc(F);
+  } else {
+    if(!t.desc) return alert('กรุณากรอกรายการ');
+    t.accountId = F.accountId;
+    if(F.kind === 'in'){
+      const no = (F.autoDoc ? nextRcptNo(F.rBook, F.id) : F.rNo).trim();
+      t.docNo = rcptDoc(F.rBook, no);
+      if(F.rBook.trim() && !/^\d+(\s*-\s*\d+)?$/.test(no)) return alert('เลขที่ใบเสร็จต้องเป็นตัวเลข เช่น 1 หรือ 2-7');
+    } else t.docNo = (F.autoDoc ? autoDocNo(F) : F.docNo).trim();
+    if(F.kind === 'in'){ t.payer = F.payer.trim(); t.method = F.accountId === 'cash' ? 'cash' : 'transfer'; }
+    else {
+      t.payType = F.payType === 'loan' ? 'loan' : 'voucher';
+      if(t.payType === 'loan'){ t.loanCleared = old?.loanCleared || false; t.loanClearedDate = old?.loanClearedDate || ''; if(!F.vendor.trim()) return alert('กรุณากรอกชื่อผู้ยืม'); }
+      t.method = F.accountId === 'cash' ? 'cash' : F.method;
+      if(F.useVoucher) t.voucherNo = (F.autoVoucher ? autoVoucherNo(F) : F.voucherNo).trim();
+      t.projectId = F.projectId || '';
+      if(t.method === 'cheque'){
+        t.chequeNo = F.chequeNo.trim(); if(!t.chequeNo) return alert('กรุณากรอกเลขที่เช็ค');
+        t.chequeCleared = old?.chequeCleared || false; t.chequeClearedDate = old?.chequeClearedDate || '';
+      }
+    }
+    // เลขซ้ำ
+    if(t.docNo && D.txns.some(x => x.id !== t.id && x.docNo === t.docNo) && !confirm(`เลขที่ ${t.docNo} ซ้ำกับรายการอื่น บันทึกต่อหรือไม่`)) return;
+    if(t.voucherNo && D.txns.some(x => x.id !== t.id && x.voucherNo === t.voucherNo) && !confirm(`ฎีกาที่ ${t.voucherNo} ซ้ำกับรายการอื่น บันทึกต่อหรือไม่`)) return;
+  }
+  // เตือนยอดติดลบ
+  const end = balancesBefore('9999-12-31', t.id), warns = [];
+  for(const [k, v] of Object.entries(acctDelta(t))) if(v < 0 && (end.acct[k]||0) + v < 0) warns.push(`${acctName(k)} จะคงเหลือ ${fmt((end.acct[k]||0) + v)}`);
+  for(const [k, v] of Object.entries(fundDelta(t))) if(v < 0 && (end.fund[k]||0) + v < 0) warns.push(`${fundName(k)} จะคงเหลือ ${fmt((end.fund[k]||0) + v)}`);
+  if(warns.length && !confirm('ยอดจะติดลบ:\n' + warns.join('\n') + '\n\nบันทึกต่อหรือไม่')) return;
+  const vn = F.kind === 'out' ? F.vendor.trim() : '';
+  if(vn){
+    let v = D.vendors.find(x => x.name.trim() === vn);
+    if(!v){ v = {id:uid(), name:vn, taxId:'', address:'', phone:''}; upsert('vendors', v); }
+    t.vendorId = v.id;
+  }
+  upsert('txns', t);
+  const targets = targetsOf(F);
+  V.F = newForm(F.kind, {date:F.date, accountId:F.accountId, rBook:F.rBook});
+  if(F.kind === 'out'){ V.F.accountId = F.accountId; V.F.method = F.method; }
+  commit();
+  toast(`${old ? 'แก้ไข' : 'บันทึก'} ${t.docNo || t.desc} แล้ว\nลงใน: ${targets.join(', ')}`, 4500);
+  const d = $('[data-f="desc"]'); if(d) d.focus();
+}
+
+const ACT = {
+  tab: el => { V.tab = el.dataset.tab; render(); window.scrollTo(0, 0); },
+  lkind: el => { V.listKind = el.dataset.k; render(); },
+  checkUpd: async () => { await checkUpdate(true); if(V.tab === 'file') render(); },
+  doUpdate: () => doUpdate(),
+  pick: () => pickFolder(),
+  reconnect: () => reconnect(),
+  demo: () => { D = sampleData(); S.mode = 'demo'; resetUI(); setStatus('โหมดทดลอง (ไม่บันทึก)', 'busy'); render(); },
+  useLocal: () => { let d = null; try{ d = JSON.parse(localStorage.getItem(LS_KEY)); }catch{} D = d ? normalize(d) : defaultData(fyOf(todayISO())); S.mode = 'local'; resetUI(); setStatus('เก็บในเบราว์เซอร์', ''); render(); },
+  reload: () => location.reload(),
+  kind: el => { if(V.F.id) return toast('กำลังแก้ไขรายการเดิม เปลี่ยนชนิดไม่ได้ — ลบแล้วบันทึกใหม่แทน'); V.F = newForm(el.dataset.k, {date:V.F.date}); render(); },
+  autoDoc: () => { V.F.autoDoc = true; render(); },
+  autoVoucher: () => { V.F.autoVoucher = true; render(); },
+  addItem: () => { V.F.items.push({fundId:V.F.items.slice(-1)[0]?.fundId || leafFunds()[0]?.id || '', amount:''}); render(); const els = document.querySelectorAll('[data-f$=".amount"]'); els[els.length-1]?.focus(); },
+  delItem: el => { V.F.items.splice(+el.dataset.i, 1); render(); },
+  saveTxn,
+  clearForm: () => { V.F = newForm(V.F.kind, {date:V.F.date}); render(); },
+  cancelEdit: () => { V.F = newForm('in'); render(); },
+  editTxn: el => { const t = findIn('txns', el.dataset.id); if(!t) return; V.F = formFromTxn(t); V.tab = 'entry'; render(); window.scrollTo(0, 0); },
+  delTxn: el => {
+    const t = findIn('txns', el.dataset.id); if(!t) return;
+    if(!confirm(`ลบรายการ ${t.docNo||''} “${t.desc}” จำนวน ${fmt(txnTotal(t))} บาท\nรายการจะหายจากทุกทะเบียน ยืนยันหรือไม่`)) return;
+    removeRec('txns', t.id); if(V.F?.id === t.id) V.F = newForm('in'); commit(); toast('ลบรายการแล้ว');
+  },
+  xlsx: el => exportXlsx(el.dataset.what),
+  print: () => window.print(),
+  chqClear: el => {
+    const t = findIn('txns', el.dataset.id); const s = prompt(`เช็คเลขที่ ${t.chequeNo} ขึ้นเงินวันที่ (พ.ศ.)`, beOf(todayISO())); if(s == null) return;
+    const iso = parseBE(s); if(!iso) return alert('วันที่ไม่ถูกต้อง');
+    upsert('txns', {...t, chequeCleared:true, chequeClearedDate:iso}); commit();
+  },
+  splitRev: el => {
+    const kids = childFunds(el.dataset.p), cur = V.F.items[0];
+    V.F.items = kids.map(k => ({fundId:k.id, amount: k.id === cur?.fundId ? cur.amount : ''}));
+    render();
+  },
+  loanClear: el => {
+    const t = findIn('txns', el.dataset.id); const s = prompt(`เงินยืมของ ${vendorName(t.vendorId) || t.desc} ${fmt(txnTotal(t))} บาท\nส่งใช้ (ส่งใบสำคัญ) วันที่ (พ.ศ.)\n(ถ้ามีเงินเหลือคืน ให้บันทึกเป็นรายการรับแยกอีกรายการ)`, beOf(todayISO())); if(s == null) return;
+    const iso = parseBE(s); if(!iso) return alert('วันที่ไม่ถูกต้อง'); if(iso < t.date) return alert('วันที่ส่งใช้ต้องไม่ก่อนวันที่ยืม');
+    upsert('txns', {...t, loanCleared:true, loanClearedDate:iso}); commit();
+  },
+  loanUndo: el => { const t = findIn('txns', el.dataset.id); upsert('txns', {...t, loanCleared:false, loanClearedDate:''}); commit(); },
+  preset: () => {
+    if(D.txns.length) return alert('ไฟล์นี้มีรายการแล้ว ตั้งค่าตามไฟล์เดิมทับไม่ได้ (แก้ทีละรายการที่ ข้อมูลหลัก แทน)');
+    if(!confirm(`ตั้งประเภทเงินและสมุดบัญชีตามไฟล์ Excel เดิมของโรงเรียน (ยอดยกมา = 0)\nประเภทเงินและบัญชีเดิมในไฟล์นี้จะถูกแทนที่ ดำเนินการหรือไม่`)) return;
+    const p = defaultData(D.fy);
+    for(const f of D.funds) D.deleted[f.id] = now();
+    for(const a of D.accounts) if(a.id !== 'cash') D.deleted[a.id] = now();
+    for(const r of [...p.funds, ...p.accounts]) delete D.deleted[r.id];
+    D.funds = p.funds; D.accounts = p.accounts;
+    D.settings = {...p.settings, ...Object.fromEntries(Object.entries(D.settings).filter(([, v]) => v)), updatedAt:now()};
+    resetUI(); commit(); toast('ตั้งค่าตามไฟล์เดิมแล้ว ตรวจได้ที่ สรุป / ตรวจยอด');
+  },
+  chqUndo: el => { const t = findIn('txns', el.dataset.id); upsert('txns', {...t, chequeCleared:false, chequeClearedDate:''}); commit(); },
+  saveStmt: el => {
+    const id = el.dataset.id, a = findIn('accounts', id), ds = $('#stD_' + id).value, bs = $('#stB_' + id).value;
+    if(!ds.trim() && !bs.trim()){ upsert('accounts', {...a, stmtDate:'', stmtBalance:null}); return commit(); }
+    const iso = parseBE(ds || beOf(todayISO())), b = parseMoney(bs);
+    if(!iso) return alert('วันที่ไม่ถูกต้อง'); if(isNaN(b) || bs.trim() === '') return alert('ยอดตาม statement ไม่ถูกต้อง');
+    upsert('accounts', {...a, stmtDate:iso, stmtBalance:b}); commit();
+  },
+  mtab: el => { V.master = el.dataset.k; V.mEdit = null; render(); },
+  mEdit: el => {
+    const r = findIn(V.master, el.dataset.id), vals = {};
+    for(const f of MASTER[V.master].fields) vals[f.k] = f.type === 'money' ? plainMoney(r[f.k]) : (r[f.k] ?? '');
+    V.mEdit = {coll:V.master, id:r.id, vals}; render();
+    document.querySelector('[data-m]')?.scrollIntoView({block:'center'});
+  },
+  mCancel: () => { V.mEdit = null; render(); },
+  mSave: () => {
+    const c = V.master, M = MASTER[c], e = V.mEdit;
+    const rec = e.id ? {...findIn(c, e.id)} : {id:uid(), createdAt:now(), order:Math.max(0, ...D[c].map(x => x.order||0)) + 1};
+    for(const f of M.fields){
+      let v = e.vals[f.k] ?? '';
+      if(f.type === 'money'){ v = parseMoney(v); if(isNaN(v)) return alert(`${f.l} ไม่ถูกต้อง`); }
+      else v = String(v).trim();
+      if(f.req && !v) return alert(`กรุณากรอก${f.l}`);
+      rec[f.k] = v;
+    }
+    if(c === 'accounts') rec.kind = rec.id === 'cash' ? 'cash' : (rec.kind || 'bank');
+    if(c === 'funds'){
+      if(rec.cat === '') rec.cat = 'off';
+      if(rec.parentId && isParent(rec.id)) return alert('ประเภทเงินนี้เป็นหัวหมวดของประเภทอื่นอยู่ จึงย้ายไปอยู่ใต้หัวหมวดอื่นไม่ได้');
+      if(rec.parentId && D.txns.some(t => t.items.some(i => i.fundId === rec.parentId))) return alert(`“${fundName(rec.parentId)}” มีรายการลงไว้แล้ว จึงทำเป็นหัวหมวดไม่ได้`);
+    }
+    if(c === 'vendors' && D.vendors.some(x => x.id !== rec.id && x.name.trim() === rec.name)) return alert('มีชื่อนี้อยู่แล้ว');
+    upsert(c, rec); V.mEdit = null; commit(); toast('บันทึกแล้ว');
+  },
+  mDel: el => {
+    const c = V.master, r = findIn(c, el.dataset.id), n = usage(c, r.id);
+    if(n) return alert(`“${r.name}” ถูกใช้อยู่ ${n} รายการ ลบไม่ได้ (แก้ชื่อได้)`);
+    if(!confirm(`ลบ “${r.name}” หรือไม่`)) return;
+    removeRec(c, r.id); commit();
+  },
+  mMove: el => {
+    const list = V.master === 'funds' ? funds() : accts(), i = list.findIndex(x => x.id === el.dataset.id), j = i + +el.dataset.d;
+    if(j < 0 || j >= list.length || list[j].id === 'cash') return;
+    [list[i], list[j]] = [list[j], list[i]];
+    list.forEach((x, k) => { if(x.order !== k){ x.order = k; x.updatedAt = now(); } });
+    commit();
+  },
+  checkNow: () => { checkRemote(); toast('กำลังตรวจ…', 1500); },
+  downloadJson: () => {
+    const blob = new Blob([JSON.stringify(D, null, 1)], {type:'application/json'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ledger-${D.fy}_สำเนา_${todayISO()}.json`; a.click();
+  },
+  importJson: () => $('#importFile').click(),
+  mergeConflict: async el => {
+    const name = el.dataset.name;
+    try{
+      const fh = await S.dataDir.getFileHandle(name), txt = await (await fh.getFile()).text(), r = normalize(JSON.parse(txt));
+      if(r.fy !== D.fy){ alert(`ไฟล์ ${name} เป็นปีงบ ${r.fy} — เปิดปีงบนั้นก่อนแล้วค่อยรวม`); return; }
+      D = mergeData(D, r); await commit();
+      if(confirm(`รวมข้อมูลจาก ${name} แล้ว\nย้ายไฟล์ ${name} ไปเก็บใน ข้อมูล/สำรอง/ เพื่อไม่ให้เตือนอีกหรือไม่`)){
+        const dir = await S.dataDir.getDirectoryHandle('สำรอง', {create:true});
+        const bh = await dir.getFileHandle(`ซ้ำ_${todayISO()}_${name}`, {create:true}); const w = await bh.createWritable(); await w.write(txt); await w.close();
+        await S.dataDir.removeEntry(name);
+        S.conflicts = S.conflicts.filter(n => n !== name);
+      }
+      render(); toast('รวมข้อมูลแล้ว');
+    }catch(e){ alert('รวมไม่สำเร็จ: ' + e.message); }
+  },
+  rollover: async () => {
+    const ny = D.fy + 1;
+    if(S.years.includes(ny)){ if(confirm(`มีไฟล์ปีงบ ${ny} อยู่แล้ว เปิดไฟล์นั้นหรือไม่`)) await switchYear(ny); return; }
+    if(!confirm(`ขึ้นปีงบประมาณ ${ny}\n• คัดลอกประเภทเงิน บัญชี ร้านค้า โครงการ ผู้ลงนาม\n• ยอดยกมา = ยอดคงเหลือปัจจุบันของปีงบ ${D.fy}\n• ไฟล์ปีงบ ${D.fy} ยังอยู่ครบ\n\nดำเนินการหรือไม่`)) return;
+    await S.queue;
+    const end = balancesBefore('9999-12-31'), t = now(), nd = structuredClone(D);
+    nd.fy = ny; nd.txns = []; nd.deleted = {}; nd.meta = {savedAt:t, savedBy:S.machine||'ไม่ระบุชื่อเครื่อง'};
+    nd.funds.forEach(f => { f.bf = end.fund[f.id]||0; f.updatedAt = t; });
+    nd.accounts.forEach(a => { a.bf = end.acct[a.id]||0; a.stmtDate = ''; a.stmtBalance = null; a.updatedAt = t; });
+    const fh = await S.dataDir.getFileHandle(`ledger-${ny}.json`, {create:true}); const w = await fh.createWritable(); await w.write(JSON.stringify(nd, null, 1)); await w.close();
+    S.years.push(ny); S.years.sort(); await switchYear(ny); toast(`เปิดปีงบประมาณ ${ny} แล้ว`);
+  },
+};
+async function switchYear(fy){ await S.queue; V.period = 'all'; await openYear(+fy); }
+
+/* ---------- ผูกเหตุการณ์ ---------- */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if(!el) return;
+  if(el.tagName === 'A') e.preventDefault();
+  const fn = ACT[el.dataset.act]; if(fn) fn(el);
+});
+const STRUCT = new Set(['accountId','method','useVoucher','fromId','toId','payType']);
+document.addEventListener('input', e => {
+  const el = e.target;
+  if(el.dataset.f !== undefined && V.F){
+    const k = el.dataset.f;
+    setPath(V.F, k, el.type === 'checkbox' ? el.checked : el.value);
+    if(k === 'docNo' || k === 'rNo') V.F.autoDoc = false;
+    if(k === 'voucherNo') V.F.autoVoucher = false;
+    if(STRUCT.has(k)) return;
+    entryLive(); return;
+  }
+  if(el.dataset.m !== undefined && V.mEdit){ V.mEdit.vals[el.dataset.m] = el.value; return; }
+  if(el.dataset.v === 'search'){ V.search = el.value; clearTimeout(V._st); V._st = setTimeout(render, 250); return; }
+  if(el.dataset.machine !== undefined){ S.machine = el.value.trim(); localStorage.setItem(LS_MACHINE, S.machine); const m = $('.mach'); if(m) m.textContent = 'เครื่อง: ' + (S.machine || 'ไม่ระบุ'); }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if(el.id === 'yearSel') return switchYear(el.value);
+  if(el.id === 'importFile'){
+    const f = el.files[0]; el.value = ''; if(!f) return;
+    f.text().then(txt => {
+      const r = normalize(JSON.parse(txt));
+      if(r.fy !== D.fy && !confirm(`ไฟล์นี้เป็นปีงบ ${r.fy} แต่ที่เปิดอยู่คือปีงบ ${D.fy} รวมต่อหรือไม่`)) return;
+      D = mergeData(D, r); commit(); toast(`รวมข้อมูลจาก ${f.name} แล้ว`);
+    }).catch(err => alert('อ่านไฟล์ไม่ได้: ' + err.message));
+    return;
+  }
+  if(el.dataset.f !== undefined && V.F){
+    const k = el.dataset.f;
+    setPath(V.F, k, el.type === 'checkbox' ? el.checked : el.value);
+    if(k === 'accountId' && V.F.kind === 'out' && el.value !== 'cash' && !V.F.method) V.F.method = 'transfer';
+    // เลือกประเภทเงินบรรทัดแรกของรายการจ่าย → ตั้ง "จ่ายจาก" เป็นบัญชีของประเภทเงินนั้น
+    if(k === 'items.0.fundId' && V.F.kind === 'out' && !V.F.id){ const a = findIn('funds', el.value)?.acctId; if(a && findIn('accounts', a)) V.F.accountId = a; }
+    if(STRUCT.has(k) || k.endsWith('.fundId')) render();
+    return;
+  }
+  if(el.id === 'dailyIn'){ const iso = parseBE(el.value); if(!iso) return alert('วันที่ไม่ถูกต้อง เช่น 8/11/2569'); V.dailyDate = iso; render(); return; }
+  if(el.dataset.v === 'dailyDate'){ if(el.value) V.dailyDate = el.value; render(); return; }
+  if(el.dataset.v !== undefined && el.dataset.v !== 'search'){ V[el.dataset.v] = el.value; render(); return; }
+  if(el.dataset.s !== undefined){ D.settings = {...D.settings, [el.dataset.s]:el.value.trim(), updatedAt:now()}; commit(); }
+});
+document.addEventListener('focusout', () => { if(S.pendingRender) setTimeout(() => { if(S.pendingRender && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')) render(); }, 50); });
+document.addEventListener('keydown', e => {
+  if(S.mode === 'none' || V.tab !== 'entry') return;
+  if((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || e.key === 's')){ e.preventDefault(); document.activeElement?.blur?.(); saveTxn(); }
+});
+
+/* ---------- เริ่มต้น ---------- */
+setTimeout(() => checkUpdate(false), 1500);   // ตรวจรุ่นใหม่เงียบ ๆ หลังเปิดโปรแกรม (ไม่มีเน็ตก็ไม่เป็นไร)
+(async () => {
+  if(hasFS){
+    try{
+      const h = await kvGet('root');
+      if(h){ S.storedRoot = h; if(await h.queryPermission({mode:'readwrite'}) === 'granted'){ await openRoot(h); return; } }
+    }catch(e){ console.warn(e); }
+  }
+  render();
+})();
+</script>
+</body>
+</html>
