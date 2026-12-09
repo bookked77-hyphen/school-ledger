@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="4">
+<meta name="app-version" content="5">
 <meta name="app-date" content="9 ธ.ค. 2569">
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
@@ -1173,6 +1173,24 @@ async function openYear(fy){
   S.mode = 'fs'; S.dirty = false;
   if(!text.trim()){ D = defaultData(fy); S.lastText = ''; if(!S.years.includes(fy)){ S.years.push(fy); S.years.sort(); } resetUI(); await commit(); }
   else { D = normalize(JSON.parse(text)); S.lastText = text; resetUI(); setStatus(`เปิด ข้อมูล/${S.fileName}`, 'ok'); render(); }
+  await applyLocalDefaults();
+}
+/* ค่าตั้งต้นของโรงเรียนที่อยู่ในเครื่องเท่านั้น (ข้อมูล/ค่าตั้งต้นโรงเรียน.json — ไม่อยู่ในโค้ดเพราะโค้ดเผยแพร่บน GitHub)
+   ตอนนี้มีชื่อกรรมการเก็บรักษาเงิน: เติมให้ครั้งเดียวต่อไฟล์ข้อมูล (settings.localDefaults) เฉพาะเมื่อยังไม่มีผู้ลงนามหน้าที่เดียวกัน
+   id คงที่ (kom1…) จึงไม่ซ้ำแม้สองเครื่องเติมพร้อมกัน · แก้/ลบภายหลังที่ ข้อมูลหลัก > ผู้ลงนาม แล้วจะไม่เติมกลับ */
+async function applyLocalDefaults(){
+  if(S.mode !== 'fs' || D.settings.localDefaults) return;
+  let cfg;
+  try{ cfg = JSON.parse(await (await (await S.dataDir.getFileHandle('ค่าตั้งต้นโรงเรียน.json')).getFile()).text()); }catch{ return; }
+  const t = now(); let added = 0;
+  const roles = new Set((cfg.signers||[]).map(s => s.role));
+  for(const role of roles){
+    if(D.signers.some(s => s.role === role)) continue;
+    for(const s of cfg.signers.filter(x => x.role === role)){ upsert('signers', {id:s.id || uid(), name:s.name||'', position:s.position||'', role, updatedAt:t}); added++; }
+  }
+  D.settings.localDefaults = 1; D.settings.updatedAt = t;
+  await commit();
+  if(added) toast(`เติมผู้ลงนามตั้งต้น ${added} คนแล้ว (แก้ได้ที่ ข้อมูลหลัก > ผู้ลงนาม)`, 5000);
 }
 async function writeFS(){
   setStatus('กำลังบันทึก…', 'busy');
@@ -1420,7 +1438,8 @@ const VIEWS = {
     const extra = `<div><label>ณ วันที่ (พ.ศ.)</label><input id="dailyIn" value="${esc(beOf(V.dailyDate))}" style="width:140px"></div>
       <div><label>วันที่มีรายการ</label><select data-v="dailyDate"><option value="">— เลือก —</option>${dates.slice().reverse().map(d => `<option value="${d}"${d === V.dailyDate ? ' selected' : ''}>${thDate(d)}</option>`).join('')}</select></div>`;
     const m = dailyModel(V.dailyDate);
-    return `<div class="toolbar no-print">${extra}<span class="sp"></span><button class="btn" data-act="xlsx" data-what="daily">⬇ ส่งออก Excel (วันนี้)</button><button class="btn" data-act="xlsx" data-what="dailymonth" title="หนึ่งชีตต่อวัน ทุกวันรวมวันหยุด">⬇ ส่งออกทั้งเดือน (ทุกวัน)</button><button class="btn" data-act="print">พิมพ์</button></div>
+    return `<div class="toolbar no-print">${extra}<span class="sp"></span><button class="btn" data-act="xlsx" data-what="daily">⬇ ส่งออก Excel (วันนี้)</button><button class="btn" data-act="xlsx" data-what="dailymonth" title="หนึ่งชีตต่อวัน ทุกวันรวมวันหยุด">⬇ ส่งออกทั้งเดือน (ทุกวัน)</button><button class="btn" data-act="print">พิมพ์</button><button class="btn" data-act="editSigners" title="ชื่อกรรมการเก็บรักษาเงิน / ผู้อำนวยการ">✎ แก้ชื่อผู้ลงนาม</button></div>
+      ${D.signers.some(s => s.role === 'กรรมการเก็บรักษาเงิน') ? '' : '<div class="banner warn no-print">ยังไม่ได้ตั้งชื่อกรรมการเก็บรักษาเงิน — กด “✎ แก้ชื่อผู้ลงนาม” แล้วเพิ่ม 3 คน (หน้าที่: กรรมการเก็บรักษาเงิน)</div>'}
       <div class="card daily"><h2>${esc(m.title)}</h2>${subHTML(m)}${tableHTML(m)}</div>`;
   },
   loan(){ return repView([loanModel(V.period, true)], 'loan'); },
@@ -1566,7 +1585,7 @@ const MASTER = {
   projects:{title:'โครงการ', help:'(ระยะที่ 2) จะมีทะเบียนคุมโครงการ แสดงงบประมาณ ใช้ไป และคงเหลือ', fields:[
     {k:'name', l:'ชื่อโครงการ', req:1, wide:1}, {k:'fundId', l:'ใช้เงินประเภท', type:'select', opts:() => funds().map(f => [f.id, f.name])},
     {k:'budget', l:'งบประมาณ (บาท)', type:'money'}, {k:'owner', l:'ผู้รับผิดชอบ'}]},
-  signers:{title:'ผู้ลงนาม', help:'ใช้ลงชื่อในเอกสาร Word (ระยะที่ 2)', fields:[
+  signers:{title:'ผู้ลงนาม', help:'ชื่อในรายงานคงเหลือประจำวัน: หน้าที่ “กรรมการเก็บรักษาเงิน” (3 คน) และ “ผู้อำนวยการโรงเรียน” · ใช้ในเอกสาร Word (ระยะที่ 2)', fields:[
     {k:'name', l:'ชื่อ-สกุล', req:1}, {k:'position', l:'ตำแหน่ง'},
     {k:'role', l:'หน้าที่', type:'select', opts:() => ['ผู้ลงบัญชี','ผู้ตรวจสอบ','ผู้อำนวยการโรงเรียน','กรรมการเก็บรักษาเงิน','เจ้าหน้าที่การเงิน','ผู้จ่ายเงิน','อื่น ๆ'].map(x => [x, x])}]},
 };
@@ -1715,6 +1734,7 @@ const ACT = {
     upsert('accounts', {...a, stmtDate:iso, stmtBalance:b}); commit();
   },
   mtab: el => { V.master = el.dataset.k; V.mEdit = null; render(); },
+  editSigners: () => { V.tab = 'master'; V.master = 'signers'; V.mEdit = null; render(); window.scrollTo(0, 0); },
   mEdit: el => {
     const r = findIn(V.master, el.dataset.id), vals = {};
     for(const f of MASTER[V.master].fields) vals[f.k] = f.type === 'money' ? plainMoney(r[f.k]) : (r[f.k] ?? '');
