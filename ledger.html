@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="5">
+<meta name="app-version" content="6">
 <meta name="app-date" content="9 ธ.ค. 2569">
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
@@ -54,6 +54,7 @@ header .btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,25
 .tbl-wrap{overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
 table.rep{border-collapse:collapse;width:100%;font-size:14px}
 table.rep th{background:#e8eef7;font-weight:600;padding:6px 8px;border:1px solid var(--line);text-align:center;white-space:nowrap}
+table.rep th.sortable{cursor:pointer;user-select:none}table.rep th.sortable:hover{background:#d4e0f1}
 table.rep td{padding:5px 8px;border:1px solid #e5e7eb;vertical-align:top}
 table.rep tbody tr:hover td{background:#f8fafc}
 .money{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -745,26 +746,45 @@ function sumModels(p){
     {sheet:'สรุปยอด', title:'สรุปยอดเงินสดและเงินฝากธนาคาร', sub:'', head:head('รายการ'), cols, rows:rows2},
   ];
 }
-/* แถบกรองประเภทในหน้า รายการทั้งหมด (V.listKind) */
-const LIST_KINDS = [['','ทั้งหมด'],['in','รับ'],['out','จ่าย'],['loan','เงินยืม'],['xfer','ฝาก/ถอน/โอน']];
+/* เรียงรายการโดยกดหัวตาราง (V.listSort = {c: ลำดับคอลัมน์, d: 1/-1, k: ตัวเลือกในวงจรของคอลัมน์ ประเภท})
+   - ประเภท: กดวนทีละครั้ง จ่าย → รับ → ฝาก/ถอน/โอน → เงินยืม → ยกเลิก  รายการที่ตรงขึ้นก่อน ที่เหลืออยู่ข้างล่าง
+   - รับ / จ่าย: รายการที่มียอดในคอลัมน์นั้นขึ้นก่อน (กดซ้ำ = ยกเลิก)
+   - คอลัมน์อื่น: เรียงตามตัวอักษร/วันที่ กดซ้ำสลับมาก→น้อย
+   ลำดับในกลุ่มเดียวกันคงตามวันที่เดิม */
+const LIST_KIND_CYCLE = [['out','จ่าย'],['in','รับ'],['xfer','ฝาก/ถอน/โอน'],['loan','เงินยืม']];
 const listKindOk = (t, k) => !k || (k === 'loan' ? t.kind === 'out' && t.payType === 'loan' : t.kind === k);
-function listModel(p, q, withAct, kind){
+function listSortHint(s){
+  if(!s || s.c == null) return {};
+  if(s.c === 3) return {[3]: ' ▲ ' + LIST_KIND_CYCLE[s.k][1] + 'ก่อน'};
+  if(s.c === 7 || s.c === 8) return {[s.c]: ' ▲'};
+  return {[s.c]: s.d > 0 ? ' ▲' : ' ▼'};
+}
+function listSortApply(list, s, textOf){
+  if(!s || s.c == null) return list;
+  const c = s.c, front = t => c === 3 ? listKindOk(t, LIST_KIND_CYCLE[s.k][0]) : c === 7 ? t.kind === 'in' : c === 8 ? t.kind === 'out' : null;
+  if(front({kind:''}) !== null) return list.slice().sort((a, b) => (front(b) ? 1 : 0) - (front(a) ? 1 : 0));   // sort เสถียร: คงลำดับวันที่ในแต่ละกลุ่ม
+  return list.slice().sort((a, b) => s.d * String(textOf(a, c)).localeCompare(String(textOf(b, c)), 'th', {numeric:true}));
+}
+function listModel(p, q, withAct, sortS){
   const R = periodRange(p); q = (q||'').trim().toLowerCase();
   const KIND = {in:'รับ', out:'จ่าย', xfer:'ฝาก/ถอน/โอน'};
   const kindOf = t => t.kind === 'out' && t.payType === 'loan' ? 'จ่าย (ยืม)' : KIND[t.kind];
-  let list = txnsIn(R.start, R.end).filter(t => listKindOk(t, kind));
-  const kindLabel = kind ? 'เฉพาะ' + LIST_KINDS.find(x => x[0] === kind)[1] : '';
+  const acctOf = t => t.kind === 'xfer' ? '' : acctName(t.accountId) + (t.method === 'cheque' ? ` (เช็ค ${t.chequeNo||''})` : '');
+  const descOf = t => t.desc + (t.kind === 'out' && t.vendorId ? ` — ${vendorName(t.vendorId)}` : '');
+  const textOf = (t, c) => [t.date, t.docNo||'', t.voucherNo||'', kindOf(t), descOf(t), fundLabel(t), acctOf(t)][c];
+  let list = txnsIn(R.start, R.end);
   if(q) list = list.filter(t => [t.docNo, t.voucherNo, t.desc, t.note, t.payer, vendorName(t.vendorId), fundLabel(t), t.chequeNo, (txnTotal(t)/100).toFixed(2)].join(' ').toLowerCase().includes(q));
+  list = listSortApply(list, sortS, textOf);
   const rows = list.map(t => ({
-    c:[thDate(t.date), t.docNo||'', t.voucherNo||'', kindOf(t), t.desc + (t.kind === 'out' && t.vendorId ? ` — ${vendorName(t.vendorId)}` : ''), fundLabel(t),
-       t.kind === 'xfer' ? '' : acctName(t.accountId) + (t.method === 'cheque' ? ` (เช็ค ${t.chequeNo||''})` : ''),
+    c:[thDate(t.date), t.docNo||'', t.voucherNo||'', kindOf(t), descOf(t), fundLabel(t), acctOf(t),
        t.kind === 'in' ? txnTotal(t) : null, t.kind === 'out' ? txnTotal(t) : null],
     act: withAct ? `<button class="btn sm" data-act="editTxn" data-id="${t.id}">แก้ไข</button> <button class="btn sm danger" data-act="delTxn" data-id="${t.id}">ลบ</button>` : undefined,
   }));
   rows.push({c:['','','','',`รวม ${list.length} รายการ`,'','', sum(list.filter(t=>t.kind==='in').map(txnTotal)), sum(list.filter(t=>t.kind==='out').map(txnTotal))], cls:'total', act: withAct ? '' : undefined});
   return {
-    sheet:'รายการทั้งหมด', title:'รายการรับ-จ่ายทั้งหมด', sub:subOf(p, [kindLabel, q ? `ค้นหา “${q}”` : ''].filter(Boolean).join(' · ')), actHead: withAct ? 'จัดการ' : null,
-    head:[[{t:'วันที่'},{t:'ที่เอกสาร'},{t:'ฎีกา'},{t:'ประเภท'},{t:'รายการ'},{t:'ประเภทเงิน'},{t:'บัญชี'},{t:'รับ'},{t:'จ่าย'}]],
+    sheet:'รายการทั้งหมด', title:'รายการรับ-จ่ายทั้งหมด', sub:subOf(p, q ? `ค้นหา “${q}”` : ''), actHead: withAct ? 'จัดการ' : null,
+    sortable: withAct,   // หัวตารางกดเรียงได้ (ดู ACT.lsort)
+    head:[['วันที่','ที่เอกสาร','ฎีกา','ประเภท','รายการ','ประเภทเงิน','บัญชี','รับ','จ่าย'].map((t, i) => ({t: t + (listSortHint(sortS)[i] || ''), c:i}))],
     cols:[{w:12,k:'center'},{w:12,k:'center'},{w:9,k:'center'},{w:11,k:'center'},{w:44,k:'text'},{w:30,k:'text'},{w:24,k:'text'},{w:14,k:'money'},{w:14,k:'money'}],
     rows,
   };
@@ -870,7 +890,7 @@ function checksModel(){
 function tableHTML(m){
   let h = '<div class="tbl-wrap"><table class="rep"><thead>';
   m.head.forEach((hr, i) => {
-    h += '<tr>' + hr.map(c => `<th${c.cs ? ` colspan="${c.cs}"` : ''}${c.rs ? ` rowspan="${c.rs}"` : ''}>${esc(c.t)}</th>`).join('');
+    h += '<tr>' + hr.map(c => `<th${c.cs ? ` colspan="${c.cs}"` : ''}${c.rs ? ` rowspan="${c.rs}"` : ''}${m.sortable && c.c != null ? ` class="sortable" data-act="lsort" data-c="${c.c}" title="กดเพื่อเรียง"` : ''}>${esc(c.t)}</th>`).join('');
     if(i === 0 && m.actHead) h += `<th class="act" rowspan="${m.head.length}">${esc(m.actHead)}</th>`;
     h += '</tr>';
   });
@@ -1051,7 +1071,7 @@ function exportXlsx(what){
   if(all) accts().forEach(a => sheets.push({name:'บช ' + (a.name.match(/\(([^)]+)\)/)?.[1] || a.name), blocks:[acctModel(a.id, p)]}));
   if(what === 'bank') sheets.push({name:acctName(V.acctId), blocks:[acctModel(V.acctId, p)]});
   if(all || what === 'cheque') sheets.push({name:'ทะเบียนคุมเช็ค', blocks:[chequeModel(p)]});
-  if(all || what === 'list') sheets.push({name:'รายการทั้งหมด', blocks:[listModel(p, what === 'list' ? V.search : '', false, what === 'list' ? V.listKind : '')]});
+  if(all || what === 'list') sheets.push({name:'รายการทั้งหมด', blocks:[listModel(p, what === 'list' ? V.search : '', false, what === 'list' ? V.listSort : null)]});
   const T = {all:'ทะเบียนคุมเงิน', sum:'สรุปยอด', cash:'สมุดเงินสด', cashsplit:'เงินสด-เงินฝาก', fund:'ทะเบียนคุม-' + fundName(V.fundId), bank:'ทะเบียน-' + acctName(V.acctId), cheque:'ทะเบียนคุมเช็ค', list:'รายการรับจ่าย', loan:'ทะเบียนเงินยืม', daily:'รายงานเงินคงเหลือประจำวัน'};
   if(what === 'dailymonth'){ const [y,mo] = V.dailyDate.split('-').map(Number); return saveBlob(buildXlsx(sheets), `${T.daily}_ทุกวัน_${MONTHS_FULL[mo-1]}${y+543}.xlsx`); }
   const name = (what === 'daily' ? `${T.daily}_${beOf(V.dailyDate).replace(/\//g, '-')}.xlsx` : `${T[what]}_ปีงบ${D.fy}${p === 'all' ? '' : '_' + periodRange(p).label}.xlsx`).replace(/[\\\/:*?"<>|]/g, '-');
@@ -1422,8 +1442,8 @@ const VIEWS = {
   list(){
     return `<div class="toolbar no-print">${periodSel()}<div style="min-width:280px"><label>ค้นหา</label><input data-v="search" value="${esc(V.search)}" placeholder="เลขที่ รายการ ร้านค้า จำนวนเงิน…"></div><span class="sp"></span>
       <button class="btn" data-act="xlsx" data-what="list">⬇ ส่งออก Excel</button><button class="btn" data-act="print">พิมพ์</button></div>
-      <div class="subnav no-print">${LIST_KINDS.map(([k, l]) => `<button data-act="lkind" data-k="${k}" class="${(V.listKind||'') === k ? 'on' : ''}">${l} (${fyTxns().filter(t => listKindOk(t, k)).length})</button>`).join('')}</div>
-      <div class="card">${tableHTML(listModel(V.period, V.search, true, V.listKind))}</div>`;
+      <p class="mut no-print" style="margin:6px 0">กดที่หัวตารางเพื่อเรียง — <b>ประเภท</b>: กดวน จ่าย → รับ → ฝาก/ถอน/โอน → เงินยืม (รายการที่ตรงขึ้นก่อน ที่เหลือไว้ข้างล่าง) · <b>รับ / จ่าย</b>: รายการที่มียอดขึ้นก่อน · คอลัมน์อื่น: เรียงตามตัวอักษร กดซ้ำสลับทิศ${V.listSort?.c != null ? ' · <button class="btn sm" data-act="lsortClear">ล้างการเรียง</button>' : ''}</p>
+      <div class="card">${tableHTML(listModel(V.period, V.search, true, V.listSort))}</div>`;
   },
   cash(){
     const sw = `<div><label>รูปแบบ</label><select data-v="cashView"><option value="form"${V.cashView === 'form' ? ' selected' : ''}>สมุดเงินสด (ตามแบบ หน้าละวัน)</option><option value="split"${V.cashView === 'split' ? ' selected' : ''}>สรุป แยกเงินสด / เงินฝาก</option></select></div>`;
@@ -1674,7 +1694,14 @@ function saveTxn(){
 
 const ACT = {
   tab: el => { V.tab = el.dataset.tab; render(); window.scrollTo(0, 0); },
-  lkind: el => { V.listKind = el.dataset.k; render(); },
+  lsort: el => {
+    const c = +el.dataset.c, s = V.listSort;
+    if(c === 3){ const k = s?.c === 3 ? s.k + 1 : 0; V.listSort = k >= LIST_KIND_CYCLE.length ? null : {c, d:1, k}; }
+    else if(c === 7 || c === 8) V.listSort = s?.c === c ? null : {c, d:1};
+    else V.listSort = s?.c === c ? {c, d:-s.d} : {c, d:1};
+    render();
+  },
+  lsortClear: () => { V.listSort = null; render(); },
   checkUpd: async () => { await checkUpdate(true); if(V.tab === 'file') render(); },
   doUpdate: () => doUpdate(),
   pick: () => pickFolder(),
