@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.1">
+<meta name="app-version" content="9.0.2">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0001"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0002"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -98,6 +98,7 @@ table.fblog td{vertical-align:top}
 .banner.warn{background:#fffbeb;border-color:#fcd34d;color:#78350f}
 .banner.info{background:#eff6ff;border-color:#93c5fd;color:#1e3a8a}
 .banner.err{background:#fef2f2;border-color:#fca5a5;color:#7f1d1d}
+.banner.ok{background:#f0fdf4;border-color:#86efac;color:#14532d}
 ul.checks{list-style:none;padding:0;margin:0}
 ul.checks li{padding:6px 10px;border-radius:6px;margin-bottom:5px}
 ul.checks li.ok{background:#f0fdf4;color:#14532d}ul.checks li.ok::before{content:"✓ ";font-weight:700}
@@ -1346,6 +1347,7 @@ function updNotesHTML(list){
     ${h.items.length ? `<ul>${h.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<p class="mut">ปรับปรุงทั่วไป</p>'}</div>`).join('');
 }
 function updBannerHTML(){
+  if(U.restart) return `<div class="banner ok">✅ อัปเดตเป็นรุ่น ${esc(U.restart.to)} แล้ว — <b>ปิดโปรแกรมแล้วเปิดใหม่</b> จึงจะใช้รุ่นใหม่</div>`;
   const v = U.info; if(!v) return '';
   return `<div class="banner info">🔔 มีโปรแกรมรุ่นใหม่: <b>รุ่น ${esc(v.version)}</b>${v.date ? ` (${esc(v.date)})` : ''}
     <button class="btn sm pri" data-act="updShow">ดูสิ่งที่เปลี่ยน / อัปเดต</button></div>`;
@@ -1355,7 +1357,30 @@ function updModal(mode, data){
   $('#updModal')?.remove();
   const m = document.createElement('div'); m.id = 'updModal';
   let body, btns;
-  if(mode === 'done'){
+  if(mode === 'busy'){
+    body = `<h2>⏳ กำลังอัปเดต…</h2><p id="updStep" style="margin:0">เริ่มอัปเดต…</p><p class="mut" style="margin:8px 0 0">อย่าปิดหน้าต่างนี้จนกว่าจะเสร็จ</p>`;
+    btns = '';
+  } else if(mode === 'fail'){
+    body = `<h2>❌ อัปเดตไม่สำเร็จ</h2>
+      <p style="margin:0 0 6px"><b>สาเหตุ:</b> ${esc(data.msg)}</p>
+      <p class="mut" style="margin:0 0 6px">ขั้นตอนที่หยุด: ${esc(data.step)}${data.folder ? ` · โฟลเดอร์: ${esc(data.folder)}` : ''}</p>
+      <p style="margin:0">ยังไม่มีไฟล์ใดถูกเปลี่ยน โปรแกรมรุ่นเดิมใช้งานได้ตามปกติ · ลองใหม่ภายหลัง หรือกด 💬 แจ้งปัญหา (ข้อความนี้จะแนบไปให้ผู้พัฒนาอัตโนมัติ)</p>`;
+    logErr(`อัปเดตไม่สำเร็จ [${data.step}] ${data.msg}`);
+    btns = `<button type="button" class="btn" data-u="close">ปิด</button>` + (U.info ? `<button type="button" class="btn pri" data-u="update">ลองอีกครั้ง</button>` : '');
+  } else if(mode === 'restart'){
+    body = `<h2>✅ อัปเดตเป็นรุ่น ${esc(data.to)} เรียบร้อยแล้ว</h2>
+      <p style="margin:0 0 8px"><b>กรุณาปิดโปรแกรม แล้วเปิดใหม่</b> จึงจะเริ่มใช้รุ่นใหม่ (หน้าต่างที่เปิดอยู่นี้ยังเป็นรุ่นเดิม)</p>
+      <p class="mut" style="margin:0">ไฟล์ที่อัปเดต: <b>${esc(data.file)}</b> ในโฟลเดอร์ <b>${esc(data.folder)}</b> — เปิดใหม่จากไฟล์นี้<br>
+      ข้อมูลในโฟลเดอร์ ข้อมูล ไม่ถูกแก้ไข · โปรแกรมรุ่นเดิมสำรองไว้ในโฟลเดอร์ สำรองโปรแกรม</p>
+      <p class="bad" id="updCloseHint" style="display:none;margin:10px 0 0">ปิดอัตโนมัติไม่ได้ — กด <b>Ctrl+W</b> (หรือ × ที่แท็บ) แล้วดับเบิลคลิกไฟล์ ${esc(data.file)} เปิดใหม่</p>`;
+    btns = `<button type="button" class="btn" data-u="close">ไว้ก่อน</button><button type="button" class="btn pri" data-u="quit">ปิดโปรแกรม</button>`;
+  } else if(mode === 'moved'){
+    body = `<h2>⚠️ โปรแกรมที่เปิดอยู่ยังเป็นรุ่น ${esc(APP_VER)}</h2>
+      <p style="margin:0 0 8px">ครั้งก่อนอัปเดตเป็นรุ่น ${esc(data.to)} ไว้ที่ไฟล์ <b>${esc(data.file)}</b> ในโฟลเดอร์ <b>${esc(data.folder)}</b> แล้ว
+      แต่ไฟล์ที่เปิดอยู่ตอนนี้ไม่ใช่ไฟล์นั้น (อาจเปิดจากที่อื่น เช่น ทางลัด / Downloads / ไฟล์ซ้ำ)</p>
+      <p style="margin:0">ให้ปิดหน้านี้ แล้วเปิดไฟล์ ${esc(data.file)} จากโฟลเดอร์ ${esc(data.folder)} แทน</p>`;
+    btns = `<button type="button" class="btn pri" data-u="close">เข้าใจแล้ว</button>`;
+  } else if(mode === 'done'){
     body = `<h2>✅ อัปเดตเป็นรุ่น ${esc(data.to)} แล้ว</h2><p class="mut" style="margin:0 0 8px">ข้อมูลในโฟลเดอร์ ข้อมูล ไม่ถูกแก้ไข · โปรแกรมรุ่นเดิมสำรองไว้ในโฟลเดอร์ สำรองโปรแกรม</p>
       <h3>มีอะไรใหม่</h3><div class="updlist">${updNotesHTML(data.notes || [])}</div>`;
     btns = `<button type="button" class="btn pri" data-u="close">เริ่มใช้งาน</button>`;
@@ -1375,6 +1400,7 @@ function updModal(mode, data){
   m.addEventListener('click', async e => {
     const b = e.target.closest('[data-u]'); if(!b) return;
     if(b.dataset.u === 'close' || b.dataset.u === 'later') return m.remove();
+    if(b.dataset.u === 'quit'){ window.close(); setTimeout(() => { const h = $('#updCloseHint'); if(h) h.style.display = ''; }, 400); return; }
     if(b.dataset.u === 'update'){ m.remove(); return doUpdate(); }
     if(b.dataset.u === 'open'){
       m.remove();
@@ -1394,6 +1420,7 @@ async function checkUpdate(manual){
     if(!r.ok) throw new Error('HTTP ' + r.status);
     const v = await r.json();
     if(v.ver) v.version = v.ver;   // เลขรุ่นสามจุด (9.0.1) อยู่ใน ver · version เป็นเลขทศนิยมไว้ให้โปรแกรมรุ่น ≤9 อ่าน
+    if(U.restart) return;   // อัปเดตแล้ว รอปิด-เปิดใหม่
     U.info = verCmp(v.version, APP_VER) > 0 ? v : null; U.err = ''; U.checkedAt = now();
     if(U.info){ if(!$('#updModal')) updModal('new'); }   // เด้งทุกครั้งที่เปิดโปรแกรม (และเมื่อกดตรวจเอง)
     else if(manual) alert(`ใช้รุ่นล่าสุดอยู่แล้ว (รุ่น ${APP_VER})`);
@@ -1405,15 +1432,21 @@ async function checkUpdate(manual){
 async function sha256hex(buf){ if(!crypto.subtle) return ''; const h = await crypto.subtle.digest('SHA-256', buf); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
 async function doUpdate(){
   const v = U.info; if(!v) return;
-  if(S.mode !== 'fs' || !S.root) return alert('ต้องเปิดโฟลเดอร์ ทะเบียนคุมเงิน ก่อน จึงจะอัปเดตได้');
+  if(S.mode !== 'fs' || !S.root) return updModal('fail', {msg:'ยังไม่ได้เปิดโฟลเดอร์ ทะเบียนคุมเงิน', step:'เริ่มอัปเดต'});
+  let step = 'รอบันทึกข้อมูลที่ค้างอยู่';
+  const prog = s => { step = s; setStatus(s + '…', 'busy'); const el = $('#updStep'); if(el) el.textContent = s + '…'; };
+  updModal('busy');
   try{
-    await S.queue;   // รอบันทึกที่ค้างอยู่ให้เสร็จก่อน
-    setStatus('กำลังดาวน์โหลดรุ่นใหม่…', 'busy');
-    const r = await fetch(UPDATE_URL + (v.file || 'ledger.html') + '?t=' + Date.now(), {cache:'no-store'});
+    if(await S.root.queryPermission?.({mode:'readwrite'}) === 'prompt' && await S.root.requestPermission({mode:'readwrite'}) !== 'granted') throw new Error('ไม่ได้อนุญาตให้แก้ไขไฟล์ในโฟลเดอร์');
+    await Promise.race([S.queue, new Promise((_, rej) => setTimeout(() => rej(new Error('บันทึกข้อมูลค้างนานเกินไป')), 30000))]);
+    prog('กำลังดาวน์โหลดรุ่นใหม่');
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
+    const r = await fetch(UPDATE_URL + (v.file || 'ledger.html') + '?t=' + Date.now(), {cache:'no-store', signal:ctl.signal}).finally(() => clearTimeout(tm));
     if(!r.ok) throw new Error('ดาวน์โหลดไม่สำเร็จ (HTTP ' + r.status + ')');
     const buf = await r.arrayBuffer(), text = new TextDecoder().decode(buf);
     if(buf.byteLength < 50000 || !text.includes('</html>') || !text.includes(`<meta name="app-version" content="${v.version}">`)) throw new Error('ไฟล์ที่ดาวน์โหลดมาไม่สมบูรณ์');
     if(v.sha256 && crypto.subtle && (await sha256hex(buf)) !== String(v.sha256).toLowerCase()) throw new Error('ไฟล์ที่ดาวน์โหลดมายังไม่ใช่รุ่นล่าสุด (เพิ่งออกรุ่นใหม่ ระบบอาจยังไม่พร้อม) — ลองใหม่ในอีก 5–10 นาที');
+    prog('กำลังสำรองโปรแกรมรุ่นเดิมและเขียนไฟล์ใหม่');
     // ไฟล์โปรแกรมในโฟลเดอร์: ชื่อเดียวกับที่เปิดอยู่ ถ้าไม่มีใช้ชื่อมาตรฐาน
     let name = 'ทะเบียนคุมเงิน.html', fh;
     try{ const cur = decodeURIComponent(location.pathname.split('/').pop() || ''); if(/\.html?$/i.test(cur)){ await S.root.getFileHandle(cur); name = cur; } }catch{}
@@ -1427,11 +1460,15 @@ async function doUpdate(){
     const w = await fh.createWritable(); await w.write(buf); await w.close();
     if((await fh.getFile()).size !== buf.byteLength) throw new Error('เขียนไฟล์โปรแกรมไม่ครบ — คัดลอกไฟล์จากโฟลเดอร์ สำรองโปรแกรม กลับมาแทน');
     S.dirty = false;
-    const here = decodeURIComponent(location.pathname.split('/').pop() || '') === name;
-    try{ localStorage.setItem(LS_JUSTUPD, JSON.stringify({from:APP_VER, to:String(v.version), notes:updNotes(v, APP_VER)})); }catch{}
-    if(!here) alert(`อัปเดตเป็นรุ่น ${v.version} แล้ว\nไฟล์ที่เปิดอยู่นี้ไม่ได้อยู่ในโฟลเดอร์ ${S.root.name} — ให้ปิดแล้วเปิด ${name} จากโฟลเดอร์นั้นแทน`);
-    location.reload();
-  }catch(e){ console.error(e); setStatus('อัปเดตไม่สำเร็จ', 'err'); alert('อัปเดตไม่สำเร็จ: ' + e.message + '\nโปรแกรมรุ่นเดิมยังใช้งานได้ตามปกติ'); }
+    try{ localStorage.setItem(LS_JUSTUPD, JSON.stringify({from:APP_VER, to:String(v.version), notes:updNotes(v, APP_VER), folder:S.root.name, file:name})); }catch{}
+    setStatus(`อัปเดตเป็นรุ่น ${v.version} แล้ว — ปิดแล้วเปิดโปรแกรมใหม่`, 'ok');
+    U.info = null; U.restart = {to:String(v.version), folder:S.root.name, file:name}; showUpdBanner();
+    updModal('restart', U.restart);   // ไม่ reload เอง: ให้ผู้ใช้ปิดแล้วเปิดไฟล์ใหม่ (เบราว์เซอร์บางตัว reload แล้วยังได้ไฟล์เดิม)
+  }catch(e){
+    console.error(e); setStatus('อัปเดตไม่สำเร็จ', 'err');
+    const msg = e.name === 'AbortError' ? 'ดาวน์โหลดนานเกินไป (อินเทอร์เน็ตช้าหรือหลุด)' : e.name === 'NotAllowedError' ? 'เบราว์เซอร์ไม่อนุญาตให้แก้ไขไฟล์ในโฟลเดอร์ — กด เปิดโฟลเดอร์ ใหม่แล้วกดอนุญาต' : (e.message === 'Failed to fetch' ? 'ต่ออินเทอร์เน็ตไม่ได้' : e.message);
+    updModal('fail', {msg, step, folder:S.root?.name});
+  }
 }
 
 async function pickFolder(){
@@ -2185,7 +2222,10 @@ document.addEventListener('keydown', e => {
 /* ---------- เริ่มต้น ---------- */
 // เพิ่งอัปเดตเสร็จ → บอกว่ามีอะไรใหม่หนึ่งครั้ง
 try{ const ju = JSON.parse(localStorage.getItem(LS_JUSTUPD) || 'null');
-  if(ju){ localStorage.removeItem(LS_JUSTUPD); if(verCmp(ju.to, APP_VER) === 0) setTimeout(() => updModal('done', ju), 600); } }catch{}
+  if(ju){ localStorage.removeItem(LS_JUSTUPD);
+    if(verCmp(ju.to, APP_VER) === 0) setTimeout(() => updModal('done', ju), 600);
+    else if(verCmp(ju.to, APP_VER) > 0 && ju.folder) setTimeout(() => updModal('moved', ju), 600);   // เปิดไฟล์คนละไฟล์กับที่อัปเดต
+  } }catch{}
 setTimeout(() => checkUpdate(false), 1500);   // ตรวจรุ่นใหม่เงียบ ๆ หลังเปิดโปรแกรม (ไม่มีเน็ตก็ไม่เป็นไร)
 (async () => {
   if(hasFS){
