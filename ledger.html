@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9">
+<meta name="app-version" content="9.0.1">
 <meta name="app-date" content="13 ธ.ค. 2569">
+<!-- legacy: <meta name="app-version" content="9.0001"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -83,6 +84,16 @@ table.items td{padding:3px 4px}
 #fbModal .seg{margin-bottom:8px}
 #fbModal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;align-items:center}
 table.fblog td{vertical-align:top}
+/* หน้าต่างแจ้งรุ่นใหม่ */
+#updModal{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;z-index:60;padding:20px}
+#updModal .box{background:#fff;border-radius:14px;width:min(560px,100%);max-height:90vh;overflow:auto;padding:20px 22px;box-shadow:0 12px 48px rgba(0,0,0,.35)}
+#updModal h2{margin:0 0 8px}
+#updModal h3{margin:12px 0 6px;font-size:16px}
+#updModal .updlist{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 14px;max-height:45vh;overflow:auto}
+#updModal .updver+.updver{border-top:1px dashed #cbd5e1;margin-top:6px;padding-top:6px}
+#updModal ul{margin:4px 0 4px 18px;padding:0}
+#updModal li{margin:2px 0}
+#updModal .row{display:flex;gap:8px;margin-top:16px;align-items:center}
 .banner{padding:10px 14px;border-radius:8px;margin-bottom:14px;border:1px solid}
 .banner.warn{background:#fffbeb;border-color:#fcd34d;color:#78350f}
 .banner.info{background:#eff6ff;border-color:#93c5fd;color:#1e3a8a}
@@ -1316,10 +1327,63 @@ setTimeout(async () => { await fbLoad(); if(FB.items.some(i => i.status !== 'sen
    ไม่ส่งข้อมูลใด ๆ ออกไป แค่อ่านไฟล์สองไฟล์ · อัปเดต = สำรองโปรแกรมเดิมไว้ สำรองโปรแกรม/ แล้วเขียนทับไฟล์โปรแกรมในโฟลเดอร์ (ไม่แตะ ข้อมูล/) */
 const UPDATE_URL = 'https://raw.githubusercontent.com/bookked77-hyphen/school-ledger/main/';
 const U = {info:null, checking:false, err:'', checkedAt:0};
+const LS_JUSTUPD = 'ledger.justUpdated';
+// เทียบเลขรุ่นแบบมีเลขย่อย: 9 < 9.1 < 9.2 < 9.10 < 10  (คืนค่า <0, 0, >0)
+function verCmp(a, b){
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for(let i = 0; i < Math.max(x.length, y.length); i++){ const d = (x[i] || 0) - (y[i] || 0); if(d) return d; }
+  return 0;
+}
+// สิ่งที่เปลี่ยน ของทุกรุ่นที่ใหม่กว่า from จนถึง v (ใหม่สุดก่อน)
+function updNotes(v, from){
+  const toList = n => Array.isArray(n) ? n.filter(Boolean) : String(n || '').split(/\s*\|\s*|\n/).filter(Boolean);
+  const hist = Array.isArray(v.history) && v.history.length ? v.history : [{version:v.version, date:v.date, notes:v.notes}];
+  return hist.filter(h => verCmp(h.version, from) > 0 && verCmp(h.version, v.version) <= 0)
+    .sort((a, b) => verCmp(b.version, a.version)).map(h => ({version:h.version, date:h.date || '', items:toList(h.notes)}));
+}
+function updNotesHTML(list){
+  return list.map(h => `<div class="updver"><b>รุ่น ${esc(h.version)}</b>${h.date ? ` <span class="mut">(${esc(h.date)})</span>` : ''}
+    ${h.items.length ? `<ul>${h.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<p class="mut">ปรับปรุงทั่วไป</p>'}</div>`).join('');
+}
 function updBannerHTML(){
   const v = U.info; if(!v) return '';
-  return `<div class="banner info">🔔 มีโปรแกรมรุ่นใหม่: <b>รุ่น ${esc(v.version)}</b>${v.date ? ` (${esc(v.date)})` : ''}${v.notes ? ` — ${esc(v.notes)}` : ''}
-    ${S.mode === 'fs' ? '<button class="btn sm pri" data-act="doUpdate">อัปเดตเลย</button>' : ' · เปิดโฟลเดอร์ ทะเบียนคุมเงิน ก่อนจึงจะกดอัปเดตได้'}</div>`;
+  return `<div class="banner info">🔔 มีโปรแกรมรุ่นใหม่: <b>รุ่น ${esc(v.version)}</b>${v.date ? ` (${esc(v.date)})` : ''}
+    <button class="btn sm pri" data-act="updShow">ดูสิ่งที่เปลี่ยน / อัปเดต</button></div>`;
+}
+// หน้าต่างกลางจอ: mode 'new' = มีรุ่นใหม่ · 'done' = เพิ่งอัปเดตเสร็จ
+function updModal(mode, data){
+  $('#updModal')?.remove();
+  const m = document.createElement('div'); m.id = 'updModal';
+  let body, btns;
+  if(mode === 'done'){
+    body = `<h2>✅ อัปเดตเป็นรุ่น ${esc(data.to)} แล้ว</h2><p class="mut" style="margin:0 0 8px">ข้อมูลในโฟลเดอร์ ข้อมูล ไม่ถูกแก้ไข · โปรแกรมรุ่นเดิมสำรองไว้ในโฟลเดอร์ สำรองโปรแกรม</p>
+      <h3>มีอะไรใหม่</h3><div class="updlist">${updNotesHTML(data.notes || [])}</div>`;
+    btns = `<button type="button" class="btn pri" data-u="close">เริ่มใช้งาน</button>`;
+  } else {
+    const v = U.info; if(!v) return;
+    body = `<h2>🔔 มีโปรแกรมรุ่นใหม่</h2>
+      <p style="margin:0 0 8px">รุ่นที่ใช้อยู่: <b>รุ่น ${esc(APP_VER)}</b> → รุ่นใหม่: <b>รุ่น ${esc(v.version)}</b>${v.date ? ` (${esc(v.date)})` : ''}</p>
+      <h3>สิ่งที่เปลี่ยน</h3><div class="updlist">${updNotesHTML(updNotes(v, APP_VER))}</div>
+      <p class="mut" style="font-size:13px;margin:10px 0 0">อัปเดตแล้วข้อมูลในโฟลเดอร์ ข้อมูล ไม่ถูกแก้ไข · โปรแกรมรุ่นเดิมสำรองไว้ในโฟลเดอร์ สำรองโปรแกรม · เสร็จแล้วโปรแกรมจะเปิดใหม่เอง</p>
+      ${S.mode === 'demo' ? '<p class="bad" style="margin:8px 0 0">ตอนนี้อยู่ในโหมดทดลอง — ออกจากโหมดทดลองแล้วเปิดโฟลเดอร์ ทะเบียนคุมเงิน ก่อน จึงจะอัปเดตได้</p>' : ''}`;
+    btns = `<button type="button" class="btn" data-u="later">ไว้คราวหลัง</button>` +
+      (S.mode === 'fs' ? `<button type="button" class="btn pri" data-u="update">อัปเดตเลย</button>`
+       : S.mode === 'demo' ? '' : `<button type="button" class="btn pri" data-u="open">เปิดโฟลเดอร์ แล้วอัปเดต</button>`);
+  }
+  m.innerHTML = `<div class="box" role="dialog">${body}<div class="row"><span class="sp"></span>${btns}</div></div>`;
+  document.body.appendChild(m);
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('[data-u]'); if(!b) return;
+    if(b.dataset.u === 'close' || b.dataset.u === 'later') return m.remove();
+    if(b.dataset.u === 'update'){ m.remove(); return doUpdate(); }
+    if(b.dataset.u === 'open'){
+      m.remove();
+      try{ if(S.storedRoot) await reconnect(); else await pickFolder(); }catch(err){ console.error(err); }
+      if(S.mode === 'fs') doUpdate(); else updModal('new');
+    }
+  });
+  m.addEventListener('keydown', e => { if(e.key === 'Escape') m.remove(); e.stopPropagation(); });
+  setTimeout(() => m.querySelector('.btn.pri, .btn')?.focus(), 30);
 }
 const showUpdBanner = () => { const el = $('#updBanner'); if(el) el.innerHTML = updBannerHTML(); };
 async function checkUpdate(manual){
@@ -1329,8 +1393,10 @@ async function checkUpdate(manual){
     const r = await fetch(UPDATE_URL + 'version.json?t=' + Date.now(), {cache:'no-store', signal:ctl.signal}); clearTimeout(tm);
     if(!r.ok) throw new Error('HTTP ' + r.status);
     const v = await r.json();
-    U.info = +v.version > +APP_VER ? v : null; U.err = ''; U.checkedAt = now();
-    if(manual) alert(U.info ? `มีรุ่นใหม่: รุ่น ${v.version}\nกดปุ่ม “อัปเดตเลย” ที่แถบด้านบน` : `ใช้รุ่นล่าสุดอยู่แล้ว (รุ่น ${APP_VER})`);
+    if(v.ver) v.version = v.ver;   // เลขรุ่นสามจุด (9.0.1) อยู่ใน ver · version เป็นเลขทศนิยมไว้ให้โปรแกรมรุ่น ≤9 อ่าน
+    U.info = verCmp(v.version, APP_VER) > 0 ? v : null; U.err = ''; U.checkedAt = now();
+    if(U.info){ if(!$('#updModal')) updModal('new'); }   // เด้งทุกครั้งที่เปิดโปรแกรม (และเมื่อกดตรวจเอง)
+    else if(manual) alert(`ใช้รุ่นล่าสุดอยู่แล้ว (รุ่น ${APP_VER})`);
   }catch(e){
     U.err = e.name === 'AbortError' ? 'หมดเวลา' : e.message;
     if(manual) alert('ตรวจหารุ่นใหม่ไม่ได้ (ต่ออินเทอร์เน็ตอยู่หรือไม่)\n' + U.err);
@@ -1340,7 +1406,6 @@ async function sha256hex(buf){ if(!crypto.subtle) return ''; const h = await cry
 async function doUpdate(){
   const v = U.info; if(!v) return;
   if(S.mode !== 'fs' || !S.root) return alert('ต้องเปิดโฟลเดอร์ ทะเบียนคุมเงิน ก่อน จึงจะอัปเดตได้');
-  if(!confirm(`อัปเดตโปรแกรมเป็นรุ่น ${v.version}?\n${v.notes ? '\n' + v.notes + '\n' : ''}\n• ข้อมูลในโฟลเดอร์ ข้อมูล ไม่ถูกแก้ไข\n• โปรแกรมรุ่นเดิมจะสำรองไว้ในโฟลเดอร์ สำรองโปรแกรม\n• เสร็จแล้วโปรแกรมจะเปิดใหม่เอง`)) return;
   try{
     await S.queue;   // รอบันทึกที่ค้างอยู่ให้เสร็จก่อน
     setStatus('กำลังดาวน์โหลดรุ่นใหม่…', 'busy');
@@ -1363,7 +1428,8 @@ async function doUpdate(){
     if((await fh.getFile()).size !== buf.byteLength) throw new Error('เขียนไฟล์โปรแกรมไม่ครบ — คัดลอกไฟล์จากโฟลเดอร์ สำรองโปรแกรม กลับมาแทน');
     S.dirty = false;
     const here = decodeURIComponent(location.pathname.split('/').pop() || '') === name;
-    alert(`อัปเดตเป็นรุ่น ${v.version} แล้ว` + (here ? '\nโปรแกรมจะเปิดใหม่' : `\nไฟล์ที่เปิดอยู่นี้ไม่ได้อยู่ในโฟลเดอร์ ${S.root.name} — ให้ปิดแล้วเปิด ${name} จากโฟลเดอร์นั้นแทน`));
+    try{ localStorage.setItem(LS_JUSTUPD, JSON.stringify({from:APP_VER, to:String(v.version), notes:updNotes(v, APP_VER)})); }catch{}
+    if(!here) alert(`อัปเดตเป็นรุ่น ${v.version} แล้ว\nไฟล์ที่เปิดอยู่นี้ไม่ได้อยู่ในโฟลเดอร์ ${S.root.name} — ให้ปิดแล้วเปิด ${name} จากโฟลเดอร์นั้นแทน`);
     location.reload();
   }catch(e){ console.error(e); setStatus('อัปเดตไม่สำเร็จ', 'err'); alert('อัปเดตไม่สำเร็จ: ' + e.message + '\nโปรแกรมรุ่นเดิมยังใช้งานได้ตามปกติ'); }
 }
@@ -1926,7 +1992,8 @@ const ACT = {
   checkUpd: async () => { await checkUpdate(true); if(V.tab === 'file') render(); },
   fbOpen: () => fbOpen(),
   fbRetry: async () => { await fbFlush(true); },
-  doUpdate: () => doUpdate(),
+  doUpdate: () => updModal('new'),
+  updShow: () => updModal('new'),
   pick: () => pickFolder(),
   reconnect: () => reconnect(),
   demo: () => { D = sampleData(); S.mode = 'demo'; resetUI(); setStatus('โหมดทดลอง (ไม่บันทึก)', 'busy'); render(); },
@@ -2116,6 +2183,9 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- เริ่มต้น ---------- */
+// เพิ่งอัปเดตเสร็จ → บอกว่ามีอะไรใหม่หนึ่งครั้ง
+try{ const ju = JSON.parse(localStorage.getItem(LS_JUSTUPD) || 'null');
+  if(ju){ localStorage.removeItem(LS_JUSTUPD); if(verCmp(ju.to, APP_VER) === 0) setTimeout(() => updModal('done', ju), 600); } }catch{}
 setTimeout(() => checkUpdate(false), 1500);   // ตรวจรุ่นใหม่เงียบ ๆ หลังเปิดโปรแกรม (ไม่มีเน็ตก็ไม่เป็นไร)
 (async () => {
   if(hasFS){
