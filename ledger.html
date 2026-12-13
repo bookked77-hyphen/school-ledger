@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.3">
+<meta name="app-version" content="9.0.4">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0003"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0004"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -574,19 +574,38 @@ function fundEvents(fid, start, end){
 /* ทะเบียนคุมเงินนอกงบประมาณ แบบ สพฐ.
    รับ | จ่าย (ลูกหนี้ / ใบสำคัญ) | คงเหลือ (เงินสด / เงินฝากธนาคาร / เงินฝากส่วนราชการ) | หมายเหตุ
    ท้ายแต่ละเดือน: รวมเดือนนี้ + รวมตั้งแต่ต้นปี */
-/* ดูเฉพาะหมวดย่อยหนึ่ง (catId; '_none' = ไม่ระบุหมวด): แสดงเฉพาะรายการของหมวดนั้น + รวม · ไม่มีช่องคงเหลือ เพราะยอดยกมา/คงเหลือเก็บที่ระดับประเภทเงิน ไม่แยกหมวด */
+/* ยอดยกมาของหมวดย่อย (ณ 1 ต.ค.) แยก เงินสด/ธนาคาร/ส่วนราชการ — อยู่ในบัญชีเดียวกับยอดยกมาของประเภทเงิน
+   '_none' = ยอดยกมาของประเภทเงิน − ผลรวมยอดยกมาของทุกหมวด */
+function catBf(fid, catId){
+  const f = findIn('funds', fid), cs = catsOf(fid);
+  const amt = catId === '_none' ? (f?.bf||0) - sum(cs.map(c => c.bf||0)) : (cs.find(c => c.id === catId)?.bf||0);
+  const kind = findIn('accounts', f?.acctId)?.kind || 'bank', b = {cash:0, bank:0, gov:0}; b[kind] += amt; return b;
+}
+/* ผลของรายการต่อหมวด: รับ = +, จ่าย/ยืม = − ที่บัญชีของรายการ (ไม่นับโอนระหว่างบัญชี) */
+function catDelta(t, ok){
+  const amt = sum(t.items.filter(ok).map(i => i.amount)); if(!amt || t.kind === 'xfer') return null;
+  const kind = findIn('accounts', t.accountId)?.kind || 'bank';
+  return {amt, kind, sign: t.kind === 'in' ? 1 : -1};
+}
+const catOk = (fid, catId) => i => i.fundId === fid && (catId === '_none' ? !catsOf(fid).some(c => c.id === i.catId) : i.catId === catId);
+/* คงเหลือของหมวด ณ ก่อนวันที่ start */
+function catBalBefore(fid, catId, start){
+  const b = catBf(fid, catId), FY = fyRange(D.fy), ok = catOk(fid, catId);
+  if(start > FY.start) for(const t of txnsIn(FY.start, prevDayISO(start))){ const d = catDelta(t, ok); if(d) b[d.kind] += d.sign * d.amt; }
+  return b;
+}
+/* ดูเฉพาะหมวดย่อยหนึ่ง (catId; '_none' = ไม่ระบุหมวด): ยอดยกมาของหมวด + รายการของหมวดนั้น + คงเหลือเดินทุกบรรทัด */
 function fundCatModel(fid, p, catId){
   const f = findIn('funds', fid), R = periodRange(p), none = catId === '_none';
-  const ok = i => i.fundId === fid && (none ? !catsOf(fid).some(c => c.id === i.catId) : i.catId === catId);
-  const rows = []; let tin = 0, tloan = 0, tvou = 0;
+  const ok = catOk(fid, catId), bal = catBalBefore(fid, catId, R.start), B = () => [bal.cash, bal.bank, bal.gov];
+  const rows = [{c:[thDate(R.start), '', 'ยอดยกมา', null, null, null, ...B(), ''], cls:'bf'}]; let tin = 0, tloan = 0, tvou = 0, n = 0;
   for(const t of txnsIn(R.start, R.end)){
-    if(t.kind === 'xfer') continue;
-    const amt = sum(t.items.filter(ok).map(i => i.amount)); if(!amt) continue;
-    const loan = t.kind === 'out' && t.payType === 'loan', rin = t.kind === 'in' ? amt : 0, ln = loan ? amt : 0, vou = t.kind === 'out' && !loan ? amt : 0;
-    tin += rin; tloan += ln; tvou += vou;
-    rows.push({c:[thDate(t.date), t.docNo||'', t.desc + (t.kind === 'out' && t.vendorId ? ` — ${vendorName(t.vendorId)}` : ''), z(rin), z(ln), z(vou), null, null, null, t.note||'']});
+    const d = catDelta(t, ok); if(!d) continue;
+    const amt = d.amt, loan = t.kind === 'out' && t.payType === 'loan', rin = t.kind === 'in' ? amt : 0, ln = loan ? amt : 0, vou = t.kind === 'out' && !loan ? amt : 0;
+    tin += rin; tloan += ln; tvou += vou; n++; bal[d.kind] += d.sign * amt;
+    rows.push({c:[thDate(t.date), t.docNo||'', t.desc + (t.kind === 'out' && t.vendorId ? ` — ${vendorName(t.vendorId)}` : ''), z(rin), z(ln), z(vou), ...B(), t.note||'']});
   }
-  rows.push({c:['', '', `รวม ${rows.length} รายการ`, tin, tloan, tvou, null, null, null, `รับ − จ่าย ${fmt(tin - tloan - tvou)}`], cls:'total'});
+  rows.push({c:['', '', `รวม ${n} รายการ`, tin, tloan, tvou, ...B(), `คงเหลือ ${fmt(bal.cash + bal.bank + bal.gov)}`], cls:'total'});
   const cname = none ? 'ไม่ระบุหมวด' : catName(catId);
   return {
     sheet:(f?.name||'ประเภทเงิน') + ' ' + cname, title:`ทะเบียนคุมเงินนอกงบประมาณ ${D.settings.school||''}`.trim(), sub:[`ประเภทเงิน ${f?.name||''}`, `หมวดย่อย ${cname}`, `ปีงบประมาณ ${D.fy}`, p === 'all' ? '' : R.label].filter(Boolean).join(' · '),
@@ -628,11 +647,16 @@ function fundModel(fid, p, catId){
       if(t.kind === 'xfer') continue;
       for(const i of t.items) if(i.fundId === fid){ const a = get(cs.some(c => c.id === i.catId) ? i.catId : ''); if(t.kind === 'in') a.rin += i.amount; else if(t.payType === 'loan') a.loan += i.amount; else a.vou += i.amount; }
     }
-    const lines = [...cs.map(c => [c.id, c.name]), ['', 'ไม่ระบุหมวด']].filter(([k]) => acc.has(k));
+    const bfOf = k => { const b = catBalBefore(fid, k || '_none', R.start); return b.cash + b.bank + b.gov; };
+    const lines = [...cs.map(c => [c.id, c.name]), ['', 'ไม่ระบุหมวด']].filter(([k]) => acc.has(k) || bfOf(k));
     if(lines.length){
       rows.push({c:['', '', '', null, null, null, null, null, null, ''], cls:'sp'});
-      rows.push({c:['', '', 'สรุปตามหมวด (ตามวันที่รายการ ในช่วงที่เลือก)', null, null, null, null, null, null, 'รับ − จ่าย'], cls:'sub'});
-      for(const [k, name] of lines){ const a = acc.get(k); rows.push({c:['', '', '   ' + name, z(a.rin), z(a.loan), z(a.vou), null, null, null, fmt(a.rin - a.loan - a.vou)]}); }
+      rows.push({c:['', '', 'สรุปตามหมวด (ช่องคงเหลือ = ณ วันสุดท้ายของช่วงที่เลือก)', null, null, null, null, null, null, 'ยอดยกมา'], cls:'sub'});
+      for(const [k, name] of lines){
+        const a = acc.get(k) || {rin:0, loan:0, vou:0}, b0 = catBalBefore(fid, k || '_none', R.start), d = catBalBefore(fid, k || '_none', R.end), ok = catOk(fid, k || '_none');
+        for(const t of txnsIn(R.end, R.end)){ const x = catDelta(t, ok); if(x) d[x.kind] += x.sign * x.amt; }
+        rows.push({c:['', '', '   ' + name, z(a.rin), z(a.loan), z(a.vou), d.cash, d.bank, d.gov, fmt(b0.cash + b0.bank + b0.gov)]});
+      }
     }
   }
   return {
@@ -882,6 +906,11 @@ function runChecks(){
     if(noAcct.length) warn(`ประเภทเงินที่มียอดยกมาแต่ไม่ได้ระบุว่าอยู่บัญชีไหน: ${noAcct.map(f => f.name).join(', ')} — ทะเบียนแยกประเภทจะแยกคงเหลือ เงินสด/เงินฝาก ไม่ได้`);
     else if(bad.length) warn(`ยอดยกมาของบัญชีไม่เท่ากับผลรวมประเภทเงินในบัญชี: ${bad.map(a => `${a.name} (บัญชี ${fmt(a.bf||0)} / ประเภทเงิน ${fmt(inAcct(a))})`).join(', ')}`);
     else ok('ยอดยกมาของทุกบัญชีเท่ากับผลรวมยอดยกมาของประเภทเงินในบัญชีนั้น');
+  }
+  for(const f of D.funds){
+    const cs = catsOf(f.id), cb = sum(cs.map(c => c.bf||0)); if(!cb) continue;
+    if(cb > (f.bf||0)) err(`ยอดยกมาของหมวดย่อยใน “${f.name}” รวม ${fmt(cb)} มากกว่ายอดยกมาของประเภทเงิน ${fmt(f.bf||0)} — แก้ที่ ข้อมูลหลัก > หมวดย่อย`);
+    else ok(`ยอดยกมาหมวดย่อยของ “${f.name}” รวม ${fmt(cb)} ไม่เกินยอดยกมาของประเภทเงิน (ส่วนที่เหลือ ${fmt((f.bf||0) - cb)} อยู่ “ไม่ระบุหมวด”)`);
   }
   if(fb === ab) ok(`ยอดยกมา: ประเภทเงินรวม ${fmt(fb)} = เงินสด+เงินฝากรวม ${fmt(ab)}`);
   else err(`ยอดยกมาไม่ตรงกัน: ประเภทเงินรวม ${fmt(fb)} แต่เงินสด+เงินฝากรวม ${fmt(ab)} (ต่างกัน ${fmt(fb-ab)}) — แก้ที่เมนู ข้อมูลหลัก`);
@@ -1925,7 +1954,8 @@ const MASTER = {
     {k:'budget', l:'งบประมาณ (บาท)', type:'money'}, {k:'owner', l:'ผู้รับผิดชอบ'}]},
   cats:{title:'หมวดย่อย', help:'แบ่งรายการภายในประเภทเงินหนึ่งให้ละเอียดขึ้น เช่น “รายได้อื่น/เบ็ดเตล็ด” แยกเป็น ทุนการศึกษา ผ้าป่า ค่าเช่าโรงอาหาร ฯลฯ · ตอนบันทึกรายการ เลือกประเภทเงินแล้วจะมีช่อง “หมวดย่อย” ให้เลือก · ทะเบียนของประเภทเงินนั้นจะมีสรุปตามหมวดท้ายตาราง · เพิ่มหมวดให้ประเภทเงินอื่นได้เช่นกัน · ถ้ามีรายการใช้อยู่ ลบไม่ได้ (เปลี่ยนชื่อได้)', fields:[
     {k:'fundId', l:'ของประเภทเงิน', type:'select', noBlank:1, opts:() => leafFunds().map(f => [f.id, (f.parentId ? fundName(f.parentId) + ' – ' : '') + f.name])},
-    {k:'name', l:'ชื่อหมวดย่อย', req:1, wide:1}]},
+    {k:'name', l:'ชื่อหมวดย่อย', req:1, wide:1},
+    {k:'bf', l:'ยอดยกมา (บาท) ณ 1 ต.ค.', type:'money'}]},
   signers:{title:'ผู้ลงนาม', help:'ชื่อในรายงานคงเหลือประจำวัน: หน้าที่ “กรรมการเก็บรักษาเงิน” (3 คน) และ “ผู้อำนวยการโรงเรียน” · ใช้ในเอกสาร Word (ระยะที่ 2)', fields:[
     {k:'name', l:'ชื่อ-สกุล', req:1}, {k:'position', l:'ตำแหน่ง'},
     {k:'role', l:'หน้าที่', type:'select', opts:() => ['ผู้ลงบัญชี','ผู้ตรวจสอบ','ผู้อำนวยการโรงเรียน','กรรมการเก็บรักษาเงิน','เจ้าหน้าที่การเงิน','ผู้จ่ายเงิน','อื่น ๆ'].map(x => [x, x])}]},
