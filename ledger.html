@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.5">
+<meta name="app-version" content="9.0.6">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0005"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0006"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -805,7 +805,7 @@ function dailyModel(iso){
     rows,
     sigs:[{center:`จำนวน (ตัวอักษร)  ${bahtText(tot)}`, bold:1},
           {center:'(ลงชื่อ).......................................................'},
-          ...(dir ? [{center:`(${dir})`}] : []),
+          {center:dir ? `(${dir})` : '(.......................................................)'},
           {center:`ผู้อำนวยการ${D.settings.school||'โรงเรียน'}`},
           {text:'กรรมการการเก็บรักษาเงินได้ตรวจนับเงินและหลักฐานแทนตัวเงินถูกต้องตามรายงานข้างต้นแล้วจึงได้รับฝากเก็บรักษาไว้ในลักษณะหีบห่อ'},
           {row:(kom.length ? kom : ['', '', '']).map(name => ({name, role:'กรรมการ'}))},
@@ -1813,6 +1813,8 @@ const VIEWS = {
     const m = dailyModel(V.dailyDate);
     return `<div class="toolbar no-print">${extra}<span class="sp"></span><button class="btn" data-act="xlsx" data-what="daily">⬇ ส่งออก Excel (วันนี้)</button><button class="btn" data-act="xlsx" data-what="dailymonth" title="หนึ่งชีตต่อวัน ทุกวันรวมวันหยุด">⬇ ส่งออกทั้งเดือน (ทุกวัน)</button><button class="btn" data-act="print">พิมพ์</button><button class="btn" data-act="editSigners" title="ชื่อกรรมการเก็บรักษาเงิน / ผู้อำนวยการ">✎ แก้ชื่อผู้ลงนาม</button></div>
       ${D.signers.some(s => s.role === 'กรรมการเก็บรักษาเงิน') ? '' : '<div class="banner warn no-print">ยังไม่ได้ตั้งชื่อกรรมการเก็บรักษาเงิน — กด “✎ แก้ชื่อผู้ลงนาม” แล้วเพิ่ม 3 คน (หน้าที่: กรรมการเก็บรักษาเงิน)</div>'}
+      ${signerOf('ผู้อำนวยการโรงเรียน') ? '' : `<div class="banner warn no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">ยังไม่ได้ใส่ชื่อผู้อำนวยการ (ใต้ช่องลงชื่อ ผู้อำนวยการ) — ใส่ชื่อ-สกุล:
+        <input id="dirName" placeholder="เช่น นายสมชาย ใจดี" style="width:260px"><button class="btn pri" data-act="setDir">บันทึกชื่อ</button></div>`}
       <div class="card daily"><h2>${esc(m.title)}</h2>${subHTML(m)}${tableHTML(m)}</div>`;
   },
   loan(){ return repView([loanModel(V.period, true)], 'loan'); },
@@ -2124,6 +2126,10 @@ const ACT = {
     upsert('accounts', {...a, stmtDate:iso, stmtBalance:b}); commit();
   },
   mtab: el => { V.master = el.dataset.k; V.mEdit = null; render(); },
+  setDir: () => {
+    const name = ($('#dirName')?.value || '').trim(); if(!name) return alert('กรุณาใส่ชื่อ-สกุล ผู้อำนวยการ');
+    upsert('signers', {id:uid(), name, position:'ผู้อำนวยการโรงเรียน', role:'ผู้อำนวยการโรงเรียน'}); commit();
+  },
   editSigners: () => { V.tab = 'master'; V.master = 'signers'; V.mEdit = null; render(); window.scrollTo(0, 0); },
   mEdit: el => {
     const r = findIn(V.master, el.dataset.id), vals = {};
