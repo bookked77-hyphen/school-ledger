@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.4">
+<meta name="app-version" content="9.0.5">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0004"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0005"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -100,7 +100,7 @@ table.fblog td{vertical-align:top}
 .banner.err{background:#fef2f2;border-color:#fca5a5;color:#7f1d1d}
 .banner.ok{background:#f0fdf4;border-color:#86efac;color:#14532d}
 ul.checks{list-style:none;padding:0;margin:0}
-ul.checks li{padding:6px 10px;border-radius:6px;margin-bottom:5px}
+ul.checks li{padding:6px 10px;border-radius:6px;margin-bottom:5px;white-space:pre-line}
 ul.checks li.ok{background:#f0fdf4;color:#14532d}ul.checks li.ok::before{content:"✓ ";font-weight:700}
 ul.checks li.warn{background:#fffbeb;color:#78350f}ul.checks li.warn::before{content:"! ";font-weight:700}
 ul.checks li.err{background:#fef2f2;color:#7f1d1d}ul.checks li.err::before{content:"✗ ";font-weight:700}
@@ -936,7 +936,14 @@ function runChecks(){
   if(!bad) ok(`ทุกรายการ (${D.txns.length} รายการ) อ้างประเภทเงินและบัญชีครบ และอยู่ในปีงบประมาณ ${D.fy}`);
   // ยอดติดลบ
   const negF = funds().filter(f => (end.fund[f.id]||0) < 0);
-  negF.forEach(f => err(`ประเภทเงิน “${f.name}” คงเหลือติดลบ ${fmt(end.fund[f.id])}`));
+  const isTax = f => f.id === 'f_tax' || /ภาษี/.test(f.name || '');
+  negF.forEach(f => {
+    if(!isTax(f)) return err(`ประเภทเงิน “${f.name}” คงเหลือติดลบ ${fmt(end.fund[f.id])}`);
+    const outs = fyTxns().filter(t => t.kind === 'out' && t.items.some(i => i.fundId === f.id)).map(t => `${thDate(t.date)} ${t.docNo || ''} ${t.desc}`.trim());
+    err(`“${f.name}” คงเหลือติดลบ ${fmt(end.fund[f.id])} — น่าจะบันทึกจ่ายภาษีออกไป แต่ยังไม่ได้บันทึกรับเงินภาษีที่หักไว้
+      · วิธีที่ถูก: ตอนจ่ายร้านค้า ให้จ่ายจากประเภทเงินเดิมเต็มจำนวน แล้วบันทึก “รับ” ประเภทเงินภาษี ยอดที่หักไว้ เข้าบัญชีเดียวกัน · ตอนนำส่งสรรพากรจึงบันทึก “จ่าย” ประเภทเงินภาษี
+      · ยอดนี้ทำให้หมายเหตุรายงานคงเหลือประจำวันแสดงยอดภาษีติดลบ` + (outs.length ? `\n      · รายการจ่ายภาษีที่ควรตรวจ: ${outs.slice(0, 8).join(' | ')}${outs.length > 8 ? ` และอีก ${outs.length - 8} รายการ` : ''}` : ''));
+  });
   const run = {}; for(const a of D.accounts) run[a.id] = a.bf||0;
   const firstNeg = {}; const list = fyTxns();
   for(let i = 0; i < list.length; i++){
