@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="8">
-<meta name="app-date" content="9 ธ.ค. 2569">
+<meta name="app-version" content="9">
+<meta name="app-date" content="13 ธ.ค. 2569">
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -69,6 +69,20 @@ table.items{width:100%;border-collapse:collapse;margin-bottom:6px}
 table.items td{padding:3px 4px}
 .pill{display:inline-block;padding:2px 9px;border-radius:10px;font-size:13px;background:#eef2ff;color:#3730a3;margin:2px 3px 2px 0}
 .k-in{color:var(--in);font-weight:600}.k-out{color:var(--out);font-weight:600}.k-xfer{color:#1d4ed8;font-weight:600}
+/* แจ้งปัญหา / ข้อเสนอแนะ */
+#fbModal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:30px 12px}
+#fbModal .box{background:#fff;border-radius:12px;width:min(640px,100%);padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#fbModal h2{margin:0 0 4px}
+#fbModal textarea{width:100%;min-height:120px;font:inherit;padding:8px;border:1px solid #c3cad5;border-radius:6px;resize:vertical}
+#fbModal .drop{border:2px dashed #c3cad5;border-radius:10px;padding:12px;text-align:center;color:var(--mut);margin-top:6px}
+#fbModal .drop.over{border-color:var(--acc);background:#eff6ff}
+#fbModal .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#fbModal .thumbs div{position:relative}
+#fbModal .thumbs img{width:110px;height:80px;object-fit:cover;border-radius:6px;border:1px solid #d1d5db;cursor:zoom-in}
+#fbModal .thumbs button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:0;background:#dc2626;color:#fff;cursor:pointer;line-height:1}
+#fbModal .seg{margin-bottom:8px}
+#fbModal .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;align-items:center}
+table.fblog td{vertical-align:top}
 .banner{padding:10px 14px;border-radius:8px;margin-bottom:14px;border:1px solid}
 .banner.warn{background:#fffbeb;border-color:#fcd34d;color:#78350f}
 .banner.info{background:#eff6ff;border-color:#93c5fd;color:#1e3a8a}
@@ -1156,6 +1170,147 @@ async function kvSet(k, v){ const db = await idb(); return new Promise((res, rej
 function setStatus(t, cls){ S.status = t; S.statusCls = cls||''; const el = $('#status'); if(el){ el.textContent = t; el.className = 'status ' + (cls||''); } }
 const enqueue = fn => (S.queue = S.queue.then(fn).catch(e => { console.error(e); setStatus('บันทึกไม่สำเร็จ', 'err'); toast('⚠ ' + e.message, 8000); }));
 
+/* ---------- แจ้งปัญหา / ขอปรับปรุง / ข้อแนะนำ ----------
+   ส่งไปที่ Google Apps Script ของผู้พัฒนา (ต้นฉบับ: ตัวรับเรื่องแจ้ง/รับเรื่องแจ้ง.gs) → แถวใน Google Sheet + รูปใน Google Drive
+   ส่งเฉพาะสิ่งที่ผู้ใช้กรอก + รุ่นโปรแกรม ชื่อเครื่อง ชื่อโรงเรียน หน้าที่เปิด และข้อความ error — ไม่ส่งยอดเงินหรือรายการบัญชี
+   ส่งไม่ได้ (ไม่มีเน็ต/ยังไม่ตั้ง FB_URL) → เก็บไว้ในเบราว์เซอร์เครื่องนี้ (IndexedDB 'fbItems') แล้วส่งใหม่เองเมื่อเปิดโปรแกรมครั้งถัดไป */
+const FB_URL = 'https://script.google.com/macros/s/AKfycbyW__O0ckded3bE4ZcP3a7DFSqkfv_fsUKS_MWiVoZ02bi3_h-I_lfgd7PKGIlSmgzIuQ/exec';                    // URL เว็บแอป Apps Script (…/exec) — ว่าง = ยังไม่ได้ติดตั้งตัวรับเรื่อง
+const FB_KEY = 'school-ledger-fb-1';    // ต้องตรงกับ KEY ใน รับเรื่องแจ้ง.gs
+const FB_MAX_IMG = 5, LS_FBNAME = 'ledger.fbName';
+const FB_TYPES = ['ปัญหา / ข้อผิดพลาด', 'ขอปรับปรุง / เพิ่มความสามารถ', 'ข้อแนะนำ / อื่น ๆ'];
+const FB = {items:[], loaded:false, sending:false, form:null};
+const ERRLOG = [];
+function logErr(msg){ ERRLOG.push(`${new Date().toLocaleTimeString('th-TH')} ${String(msg).slice(0, 300)}`); if(ERRLOG.length > 10) ERRLOG.shift(); }
+window.addEventListener('error', e => logErr(e.message + (e.filename ? ` @${String(e.filename).split('/').pop()}:${e.lineno}` : '')));
+window.addEventListener('unhandledrejection', e => logErr('Promise: ' + (e.reason?.message || e.reason)));
+{ const ce = console.error.bind(console); console.error = (...a) => { try{ logErr(a.map(x => x?.message || String(x)).join(' ')); }catch{} ce(...a); }; }
+
+async function fbLoad(){ if(FB.loaded) return; FB.loaded = true; try{ FB.items = (await kvGet('fbItems')) || []; }catch{ FB.items = []; } }
+async function fbSave(){ try{ await kvSet('fbItems', FB.items); }catch(e){ console.warn('fbSave', e); } }
+const fbTabName = () => (TABS.find(t => t[0] === V.tab) || [])[1] || (S.mode === 'none' ? 'หน้าเริ่มต้น' : V.tab);
+
+function fbOpen(){
+  if($('#fbModal')) return;
+  FB.form = {type:FB_TYPES[0], title:'', detail:'', name:localStorage.getItem(LS_FBNAME) || '', imgs:[]};
+  const m = document.createElement('div'); m.id = 'fbModal';
+  m.innerHTML = `<div class="box" role="dialog" aria-label="แจ้งปัญหา / ข้อเสนอแนะ">
+    <h2>💬 แจ้งปัญหา / ข้อเสนอแนะ</h2>
+    <p class="mut" style="margin:0 0 10px">ส่งถึงผู้พัฒนาโปรแกรมโดยตรง แนบภาพหน้าจอได้ (กด <b>Win+Shift+S</b> จับหน้าจอ แล้ว <b>Ctrl+V</b> ในหน้าต่างนี้)</p>
+    <div class="seg" id="fbType">${FB_TYPES.map((t, i) => `<button type="button" data-i="${i}" class="${i ? '' : 'on'}">${t}</button>`).join('')}</div>
+    <label>หัวข้อ</label><input id="fbTitle" maxlength="200" placeholder="เช่น ยอดในสมุดเงินสดไม่ตรง / อยากให้พิมพ์ใบสำคัญได้">
+    <label style="margin-top:8px;display:block">รายละเอียด</label><textarea id="fbDetail" maxlength="5000" placeholder="เกิดอะไรขึ้น ทำอะไรอยู่ตอนนั้น อยากให้เป็นอย่างไร"></textarea>
+    <label style="margin-top:8px;display:block">ชื่อผู้แจ้ง</label><input id="fbName" maxlength="100" value="${esc(FB.form.name)}" placeholder="ชื่อ หรือชื่อเล่น (ไว้ติดต่อกลับ)">
+    <div class="drop" id="fbDrop">ลากรูปมาวางที่นี่ · วางด้วย Ctrl+V · หรือ <button type="button" class="btn sm" id="fbPick">เลือกรูป…</button> <span class="mut">(สูงสุด ${FB_MAX_IMG} รูป)</span>
+      <input type="file" id="fbFile" accept="image/*" multiple hidden></div>
+    <div class="thumbs" id="fbThumbs"></div>
+    <p class="mut" style="font-size:13px;margin:10px 0 0">ข้อมูลที่ส่งไปด้วยอัตโนมัติ: รุ่นโปรแกรม (${esc(APP_VER)}), ชื่อเครื่อง, ชื่อโรงเรียน, หน้าที่เปิดอยู่ และข้อความ error ล่าสุดของโปรแกรม (ถ้ามี) — <b>ไม่ส่งยอดเงินหรือรายการบัญชี</b> นอกจากที่อยู่ในรูปที่แนบเอง</p>
+    <div class="row"><span class="mut" id="fbMsg"></span><span class="sp"></span><button type="button" class="btn" id="fbCancel">ยกเลิก</button><button type="button" class="btn pri" id="fbSend">ส่ง</button></div>
+  </div>`;
+  document.body.appendChild(m);
+  const f = FB.form;
+  m.addEventListener('click', e => {
+    if(e.target === m) return fbClose();
+    const tb = e.target.closest('#fbType button'); if(tb){ f.type = FB_TYPES[+tb.dataset.i]; m.querySelectorAll('#fbType button').forEach(b => b.classList.toggle('on', b === tb)); return; }
+    if(e.target.id === 'fbPick') return $('#fbFile').click();
+    if(e.target.id === 'fbCancel') return fbClose();
+    if(e.target.id === 'fbSend') return fbSubmit();
+    const del = e.target.closest('[data-fbdel]'); if(del){ f.imgs.splice(+del.dataset.fbdel, 1); return fbThumbs(); }
+    const im = e.target.closest('#fbThumbs img'); if(im){ const w = window.open(); if(w){ w.document.title = 'รูปแนบ'; w.document.body.style.margin = '0'; w.document.body.innerHTML = `<img src="${im.src}" style="max-width:100%">`; } }
+  });
+  $('#fbFile').addEventListener('change', e => { fbAddFiles(e.target.files); e.target.value = ''; });
+  const dz = $('#fbDrop');
+  m.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  m.addEventListener('dragleave', e => { if(e.target === dz) dz.classList.remove('over'); });
+  m.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); fbAddFiles(e.dataTransfer?.files); });
+  m.addEventListener('keydown', e => { if(e.key === 'Escape') fbClose(); e.stopPropagation(); });
+  document.addEventListener('paste', fbPaste);
+  setTimeout(() => $('#fbTitle')?.focus(), 30);
+}
+function fbClose(force){
+  const f = FB.form;
+  if(!force && f && (($('#fbTitle')?.value || '').trim() || ($('#fbDetail')?.value || '').trim() || f.imgs.length) && !confirm('ปิดโดยไม่ส่งใช่ไหม? ข้อความที่พิมพ์ไว้จะหาย')) return;
+  document.removeEventListener('paste', fbPaste); $('#fbModal')?.remove(); FB.form = null;
+}
+function fbPaste(e){
+  const files = [...(e.clipboardData?.items || [])].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile());
+  if(files.length){ e.preventDefault(); fbAddFiles(files); }
+}
+async function fbAddFiles(list){
+  const f = FB.form; if(!f) return;
+  for(const file of [...(list || [])]){
+    if(!file || !file.type.startsWith('image/')) continue;
+    if(f.imgs.length >= FB_MAX_IMG){ alert(`แนบได้สูงสุด ${FB_MAX_IMG} รูป`); break; }
+    try{ f.imgs.push({name:(file.name && file.name !== 'image.png' ? file.name.replace(/\.\w+$/, '') : 'ภาพหน้าจอ' + (f.imgs.length + 1)) + '.jpg', data:await fbShrink(file)}); }
+    catch(e){ alert('อ่านรูปไม่ได้: ' + (file.name || '') + '\n' + e.message); }
+  }
+  fbThumbs();
+}
+// ย่อรูปด้านยาวไม่เกิน 1600 px เป็น JPEG ให้ส่งเร็วและไม่เกินขนาด
+async function fbShrink(file){
+  const url = URL.createObjectURL(file);
+  try{
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('ไฟล์รูปเสียหรือไม่รองรับ')); i.src = url; });
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  }finally{ URL.revokeObjectURL(url); }
+}
+function fbThumbs(){ const el = $('#fbThumbs'); if(el) el.innerHTML = FB.form.imgs.map((im, i) => `<div><img src="${im.data}" title="${esc(im.name)} — กดเพื่อดูภาพเต็ม"><button type="button" data-fbdel="${i}" title="เอารูปนี้ออก">×</button></div>`).join(''); }
+
+async function fbSubmit(){
+  const f = FB.form; if(!f || FB.sending) return;
+  f.title = $('#fbTitle').value.trim(); f.detail = $('#fbDetail').value.trim(); f.name = $('#fbName').value.trim();
+  if(!f.title && !f.detail) return alert('กรุณาพิมพ์หัวข้อหรือรายละเอียด');
+  if(f.name) localStorage.setItem(LS_FBNAME, f.name);
+  const p = {key:FB_KEY, id:`${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, type:f.type, title:f.title || f.detail.slice(0, 60),
+    detail:f.detail, name:f.name, school:(typeof D !== 'undefined' && D?.settings?.school) || '', machine:S.machine || '',
+    version:`${APP_VER}${APP_DATE ? ` (${APP_DATE})` : ''}${S.mode === 'demo' ? ' · โหมดทดลอง' : ''}`, tab:fbTabName(),
+    errors:ERRLOG.join('\n'), images:f.imgs.map(im => ({name:im.name, mime:'image/jpeg', data:im.data.split(',')[1]}))};
+  await fbLoad();
+  const item = {id:p.id, at:Date.now(), type:p.type, title:p.title, nImg:p.images.length, status:'pending', err:'', payload:p};
+  FB.items.unshift(item); await fbSave();
+  const btn = $('#fbSend'), msg = $('#fbMsg'); if(btn){ btn.disabled = true; btn.textContent = 'กำลังส่ง…'; } if(msg) msg.textContent = '';
+  const ok = await fbSend(item);
+  if(ok){ fbClose(true); alert('ส่งเรื่องเรียบร้อยแล้ว ขอบคุณครับ 🙏'); }
+  else { fbClose(true); alert('ตอนนี้ยังส่งไม่ได้' + (item.err ? ` (${item.err})` : '') + '\nโปรแกรมเก็บเรื่องนี้ไว้แล้ว และจะส่งให้เองเมื่อเปิดโปรแกรมครั้งถัดไปที่ต่ออินเทอร์เน็ตได้\nดู/ส่งใหม่ได้ที่ ไฟล์ / ตั้งค่า > เรื่องที่แจ้งไว้'); }
+  if(V.tab === 'file' && S.mode !== 'none') render();
+}
+async function fbSend(item){
+  if(!FB_URL){ item.err = 'ยังไม่ได้ติดตั้งตัวรับเรื่อง'; await fbSave(); return false; }
+  FB.sending = true;
+  try{
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
+    // text/plain = ไม่มี preflight (Apps Script รับ CORS แบบนี้ได้)
+    const r = await fetch(FB_URL, {method:'POST', body:JSON.stringify(item.payload), headers:{'Content-Type':'text/plain;charset=utf-8'}, signal:ctl.signal, redirect:'follow'});
+    clearTimeout(tm);
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok || !j.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    item.status = 'sent'; item.err = ''; item.sentAt = Date.now(); item.payload = null;   // ส่งแล้วไม่ต้องเก็บรูปไว้
+    return true;
+  }catch(e){ item.err = e.name === 'AbortError' ? 'หมดเวลา' : (e.message === 'Failed to fetch' ? 'ต่ออินเทอร์เน็ตไม่ได้' : e.message); return false; }
+  finally{ FB.sending = false; await fbSave(); }
+}
+async function fbFlush(manual){
+  await fbLoad();
+  const pend = FB.items.filter(i => i.status !== 'sent' && i.payload);
+  let ok = 0; for(const it of pend) if(await fbSend(it)) ok++;
+  if(manual) alert(pend.length ? `ส่งสำเร็จ ${ok} จาก ${pend.length} เรื่อง` : 'ไม่มีเรื่องค้างส่ง');
+  else if(ok) toast(`ส่งเรื่องที่ค้างไว้ถึงผู้พัฒนาแล้ว ${ok} เรื่อง`);
+  if(V.tab === 'file' && S.mode !== 'none') render();
+}
+function fbLogHTML(){
+  const it = FB.items, pend = it.filter(i => i.status !== 'sent').length;
+  return `<div class="card"><h2>แจ้งปัญหา / ข้อเสนอแนะ</h2>
+    <p>พบปัญหา อยากให้ปรับปรุง หรือมีข้อแนะนำ ส่งถึงผู้พัฒนาได้เลย แนบภาพหน้าจอได้</p>
+    <button class="btn pri" data-act="fbOpen">💬 แจ้งเรื่องใหม่</button>${pend ? ` <button class="btn" data-act="fbRetry">ส่งเรื่องที่ค้าง (${pend}) อีกครั้ง</button>` : ''}
+    ${it.length ? `<h3 style="margin:14px 0 6px">เรื่องที่แจ้งไว้จากเครื่องนี้</h3><table class="fblog"><tr><th>วันที่</th><th>ประเภท</th><th>หัวข้อ</th><th>รูป</th><th>สถานะ</th></tr>
+      ${it.slice(0, 30).map(i => `<tr><td>${new Date(i.at).toLocaleString('th-TH', {dateStyle:'short', timeStyle:'short'})}</td><td>${esc(i.type)}</td><td>${esc(i.title)}</td><td class="num">${i.nImg || ''}</td>
+        <td>${i.status === 'sent' ? '<span style="color:#15803d">✔ ส่งแล้ว</span>' : `<span class="bad">รอส่ง</span>${i.err ? `<br><span class="mut" style="font-size:13px">${esc(i.err)}</span>` : ''}`}</td></tr>`).join('')}</table>` : ''}</div>`;
+}
+// โหลดประวัติ และส่งเรื่องที่ค้างไว้ (ถ้ามี) หลังเปิดโปรแกรม
+setTimeout(async () => { await fbLoad(); if(FB.items.some(i => i.status !== 'sent' && i.payload) && FB_URL) fbFlush(false); else if(V.tab === 'file' && S.mode !== 'none') render(); }, 3000);
+
 /* ---------- ตรวจและติดตั้งรุ่นใหม่จาก GitHub ----------
    ที่เก็บสาธารณะ: version.json = {version, date, notes, file, sha256}, ไฟล์โปรแกรม = file (ledger.html)
    ไม่ส่งข้อมูลใด ๆ ออกไป แค่อ่านไฟล์สองไฟล์ · อัปเดต = สำรองโปรแกรมเดิมไว้ สำรองโปรแกรม/ แล้วเขียนทับไฟล์โปรแกรมในโฟลเดอร์ (ไม่แตะ ข้อมูล/) */
@@ -1389,7 +1544,7 @@ const APP_VER = document.querySelector('meta[name="app-version"]')?.content || '
 const APP_DATE = document.querySelector('meta[name="app-date"]')?.content || '';
 const CREDIT = `<footer class="credit">โปรแกรมทะเบียนคุมเงิน รุ่น ${APP_VER}${APP_DATE ? ` (${APP_DATE})` : ''} · จัดทำโดย ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม</footer>`;
 function welcomeHTML(){
-  return `<header><h1>ทะเบียนคุมเงิน</h1><span class="sp"></span></header><main><div class="card welcome">
+  return `<header><h1>ทะเบียนคุมเงิน</h1><span class="sp"></span><button class="btn sm" data-act="fbOpen">💬 แจ้งปัญหา / ข้อเสนอแนะ</button></header><main><div class="card welcome">
   <h2>เริ่มใช้งาน</h2>
   <p>โปรแกรมเก็บข้อมูลเป็นไฟล์ในโฟลเดอร์ <b>ทะเบียนคุมเงิน</b> (โฟลเดอร์เดียวกับไฟล์โปรแกรมนี้) ซึ่ง Google Drive ซิงก์ให้ทั้งโน้ตบุ๊กที่ทำงานและคอมที่บ้าน</p>
   <div style="max-width:420px;margin:12px 0"><label>ชื่อเครื่องนี้ (ใช้บอกว่าบันทึกจากเครื่องไหน)</label><input id="machineIn" data-machine value="${esc(S.machine)}" placeholder="เช่น โน้ตบุ๊กที่ทำงาน / คอมที่บ้าน"></div>
@@ -1409,7 +1564,7 @@ function shellHTML(){
     ? `<select id="yearSel">${S.years.map(y => `<option${y === D.fy ? ' selected' : ''}>${y}</option>`).join('')}</select>` : `<b>${D.fy}</b>`;
   return `<header><h1>ทะเบียนคุมเงิน</h1><span class="school">${esc(D.settings.school || '(ยังไม่ได้ตั้งชื่อโรงเรียน — ตั้งที่ ไฟล์ / ตั้งค่า)')}</span><span class="sp"></span>
     <span>ปีงบประมาณ ${yearSel}</span><span class="status ${S.statusCls}" id="status">${esc(S.status)}</span>
-    <span class="mach">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span><button class="btn sm" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button></header>
+    <span class="mach">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span><button class="btn sm" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button><button class="btn sm" data-act="fbOpen" title="แจ้งปัญหา ขอปรับปรุง หรือข้อแนะนำ ถึงผู้พัฒนา (แนบรูปได้)">💬 แจ้งปัญหา / ข้อเสนอแนะ</button></header>
   <nav>${TABS.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${V.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
   <main>${bannersHTML()}${VIEWS[V.tab]()}</main>${CREDIT}`;
 }
@@ -1594,6 +1749,7 @@ const VIEWS = {
       ${U.info ? ` · มีรุ่นใหม่: <b>รุ่น ${esc(U.info.version)}</b>` : U.checkedAt ? ' · เป็นรุ่นล่าสุดแล้ว' : U.err ? ` · ตรวจไม่ได้ (${esc(U.err)})` : ''}</p>
       <button class="btn" data-act="checkUpd">ตรวจหารุ่นใหม่</button>${U.info && S.mode === 'fs' ? ' <button class="btn pri" data-act="doUpdate">อัปเดตเลย</button>' : ''}
       <p class="mut">โปรแกรมตรวจรุ่นใหม่ให้เองทุกครั้งที่เปิด (ต้องต่ออินเทอร์เน็ต) · อัปเดตแล้วข้อมูลไม่หาย โปรแกรมรุ่นเดิมสำรองไว้ที่ สำรองโปรแกรม/</p></div>`;
+    h += fbLogHTML();
     h += `<div class="card"><h2>ปีงบประมาณ</h2><p>ไฟล์นี้คือปีงบประมาณ <b>${D.fy}</b> (1 ต.ค. ${D.fy-1} – 30 ก.ย. ${D.fy})</p>
       ${S.mode === 'fs' ? `<button class="btn" data-act="rollover">ขึ้นปีงบประมาณ ${D.fy+1} (ยกยอดคงเหลือไป)</button><p class="mut">สร้างไฟล์ ข้อมูล/ledger-${D.fy+1}.json โดยคัดลอกข้อมูลหลัก และตั้งยอดยกมาเท่ากับยอดคงเหลือปัจจุบันของปีงบ ${D.fy} — ไฟล์ปีเดิมยังอยู่ เลือกดูย้อนหลังได้ที่หัวโปรแกรม</p>` : ''}</div>`;
     return h;
@@ -1768,6 +1924,8 @@ const ACT = {
   },
   lsortClear: () => { V.listSort = null; render(); },
   checkUpd: async () => { await checkUpdate(true); if(V.tab === 'file') render(); },
+  fbOpen: () => fbOpen(),
+  fbRetry: async () => { await fbFlush(true); },
   doUpdate: () => doUpdate(),
   pick: () => pickFolder(),
   reconnect: () => reconnect(),
@@ -1952,6 +2110,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('focusout', () => { if(S.pendingRender) setTimeout(() => { if(S.pendingRender && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')) render(); }, 50); });
 document.addEventListener('keydown', e => {
+  if($('#fbModal')) return;   // หน้าต่างแจ้งปัญหาเปิดอยู่
   if(S.mode === 'none' || V.tab !== 'entry') return;
   if((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || e.key === 's')){ e.preventDefault(); document.activeElement?.blur?.(); saveTxn(); }
 });
