@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.13">
+<meta name="app-version" content="9.0.14">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0013"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0014"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -903,7 +903,7 @@ function dailyModel(iso){
           {text:'กรรมการการเก็บรักษาเงินได้ตรวจนับเงินและหลักฐานแทนตัวเงินถูกต้องตามรายงานข้างต้นแล้วจึงได้รับฝากเก็บรักษาไว้ในลักษณะหีบห่อ'},
           {row:(kom.length ? kom : ['', '', '']).map(name => ({name, role:'กรรมการ'}))},
           {text:'ข้าพเจ้าผู้รับมอบหมายได้รับเงินและเอกสารแทนตัวเงิน ตามรายละเอียดข้างต้นนี้ไปแล้ว'},
-          {center:'เมื่อวันที่........................เดือน..............................พ.ศ......................'},
+          {center:`เมื่อวันที่ ${d} เดือน ${MONTHS_FULL[mo-1]} พ.ศ. ${y+543}`},
           {center:'ลงชื่อ.......................................................ผู้รับเงิน'},
           {center:'ลงชื่อ.......................................................หัวหน้าส่วนราชการ'}],
   };
