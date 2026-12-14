@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.9">
+<meta name="app-version" content="9.0.10">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0009"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0010"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -456,6 +456,13 @@ function acctDelta(t){
   else m[t.accountId] = t.kind === 'in' ? txnTotal(t) : -txnTotal(t);
   return m;
 }
+/* หักภาษี ณ ที่จ่าย — มุมมอง "เล่มตามบัญชี" (สมุดเงินสด / ทะเบียนเงินฝาก / รายการทั้งหมด) แสดงยอดจ่ายสุทธิหลังหักภาษีเป็นบรรทัดเดียว
+   (รายการจ่าย "ยอดเต็ม" + รายการรับภาษีที่ผูกกัน ถูกรวมเป็นบรรทัดเดียว) · ทะเบียนคุมแยกประเภท/รายงานประจำวัน ยังแสดงยอดเต็มและภาษีแยกตามจริง */
+const whtLink = t => t.kind === 'out' && t.wht ? D.txns.find(x => x.id === t.wht.txnId && x.whtFor === t.id) : null;   // รายการรับภาษีของรายการจ่ายนี้
+const whtFolded = t => !!(t.whtFor && D.txns.some(x => x.id === t.whtFor && x.wht && x.wht.txnId === t.id));          // รายการรับภาษีที่ถูกรวมเข้ารายการจ่ายแล้ว
+const whtTaxOf = t => whtLink(t) ? t.wht.amount : 0;
+const netTotal = t => txnTotal(t) - whtTaxOf(t);
+function acctDeltaNet(t){ const m = acctDelta(t); if(whtTaxOf(t)) m[t.accountId] += whtTaxOf(t); return m; }
 function fundDelta(t){
   const m = {};
   if(t.kind !== 'xfer') for(const it of t.items) m[it.fundId] = (m[it.fundId]||0) + (t.kind === 'in' ? it.amount : -it.amount);
@@ -560,7 +567,12 @@ const cashLoan = t => t.kind === 'out' && t.payType === 'loan' && inCashBook(t.a
 function cashModels(p){
   const R = periodRange(p), days = new Map();
   const put = (d, x) => (days.get(d) || days.set(d, []).get(d)).push(x);
-  for(const t of txnsIn(R.start, R.end)){ const s = cashSides(t); if(s.inc.length || s.out.length) put(t.date, [t, s]); }
+  for(const t of txnsIn(R.start, R.end)){
+    if(whtFolded(t)) continue;
+    const s = cashSides(t);
+    if(s.out.length && whtTaxOf(t)) s.out.push({amount:-whtTaxOf(t), cat:catOfFund(WHT_FUND)});   // หักภาษี: จ่ายสุทธิ (ยอดเต็ม − ภาษี ในช่องเงินนอกงบฯ)
+    if(s.inc.length || s.out.length) put(t.date, [t, s]);
+  }
   // วันส่งใช้เงินยืม: หักยอดจากสมุดเงินสดวันนั้น
   for(const t of D.txns) if(cashLoan(t) && t.loanCleared && t.loanClearedDate >= R.start && t.loanClearedDate <= R.end)
     put(t.loanClearedDate, [t, {inc:[], out:t.items.map(it => ({amount:it.amount, cat:catOfFund(it.fundId)})), clear:true}]);
@@ -584,7 +596,7 @@ function cashModels(p){
         const c = split(s.out), who = t.vendorId ? ` — ${vendorName(t.vendorId)}` : '';
         if(s.clear) Rr.push([di, t.docNo||'', `ส่งใช้เงินยืม${who}`, ...v4(c).map(z)]);
         else if(cashLoan(t)) Rr.push([di, t.docNo||'', `${t.desc}${who} (ยืม ยังไม่หักยอด)`, ...v4(c).map(z)]);
-        else Rr.push([di, t.docNo||'', t.desc + who, ...v4(c).map(z)]);
+        else Rr.push([di, t.docNo||'', t.desc + who + (whtTaxOf(t) ? ` (หักภาษี ${fmt(whtTaxOf(t))} แล้ว)` : ''), ...v4(c).map(z)]);
       }
     }
     const ci = split(list.flatMap(([, s]) => s.inc)), co = split(list.flatMap(([t, s]) => s.clear || !cashLoan(t) ? s.out : []));
@@ -612,15 +624,16 @@ function cashSplitModel(p){
   let mk = null, ms = [0,0,0,0]; const tot = [0,0,0,0];
   const flush = () => { if(mk && p === 'all') rows.push({c:['','',`รวมเดือน${monthLabel(mk)}`,'',...ms.map(z),cash,bank,cash+bank], cls:'sub'}); ms = [0,0,0,0]; };
   for(const t of txnsIn(R.start, R.end)){
+    if(whtFolded(t)) continue;
     const k = t.date.slice(0,7); if(k !== mk){ flush(); mk = k; }
     let ci=0, bi=0, co=0, bo=0;
-    for(const [id,v] of Object.entries(acctDelta(t))){
+    for(const [id,v] of Object.entries(acctDeltaNet(t))){
       if(id === 'cash'){ if(v > 0) ci += v; else co -= v; }
       else if(bk.has(id)){ if(v > 0) bi += v; else bo -= v; }
     }
     cash += ci - co; bank += bi - bo;
     [ci,bi,co,bo].forEach((v,i) => { ms[i] += v; tot[i] += v; });
-    rows.push({c:[thDate(t.date), t.docNo||'', t.desc, fundLabel(t), z(ci), z(bi), z(co), z(bo), cash, bank, cash+bank]});
+    rows.push({c:[thDate(t.date), t.docNo||'', t.desc + (whtTaxOf(t) ? ` (หักภาษี ${fmt(whtTaxOf(t))} แล้ว)` : ''), fundLabel(t), z(ci), z(bi), z(co), z(bo), cash, bank, cash+bank]});
   }
   flush();
   rows.push({c:['','', p === 'all' ? 'รวมทั้งปีงบประมาณ' : 'รวม','',...tot.map(z),cash,bank,cash+bank], cls:'total'});
@@ -778,11 +791,12 @@ function acctModel(aid, p){
   let mk = null, mi = 0, mo = 0, ti = 0, to = 0;
   const flush = () => { if(mk && p === 'all') rows.push({c:['','',`รวมเดือน${monthLabel(mk)}`,'',z(mi),z(mo),bal], cls:'sub'}); mi = mo = 0; };
   for(const t of txnsIn(R.start, R.end)){
-    const v = acctDelta(t)[aid]; if(!v) continue;
+    if(whtFolded(t)) continue;
+    const v = acctDeltaNet(t)[aid]; if(!v) continue;
     const k = t.date.slice(0,7); if(k !== mk){ flush(); mk = k; }
     const vi = v > 0 ? v : 0, vo = v < 0 ? -v : 0;
     bal += v; mi += vi; mo += vo; ti += vi; to += vo;
-    rows.push({c:[thDate(t.date), t.docNo||'', t.desc + (t.kind === 'xfer' ? '' : ` (${fundLabel(t)})`), t.method === 'cheque' ? t.chequeNo||'' : '', z(vi), z(vo), bal]});
+    rows.push({c:[thDate(t.date), t.docNo||'', t.desc + (t.kind === 'xfer' ? '' : ` (${fundLabel(t)})`) + (whtTaxOf(t) ? ` (หักภาษี ${fmt(whtTaxOf(t))} แล้ว)` : ''),t.method === 'cheque' ? t.chequeNo||'' : '', z(vi), z(vo), bal]});
   }
   flush();
   rows.push({c:['','', p === 'all' ? 'รวมทั้งปีงบประมาณ' : 'รวม','', z(ti), z(to), bal], cls:'total'});
@@ -955,15 +969,15 @@ function listModel(p, q, withAct, sortS){
   const acctOf = t => t.kind === 'xfer' ? '' : acctName(t.accountId) + (t.method === 'cheque' ? ` (เช็ค ${t.chequeNo||''})` : '');
   const descOf = t => t.desc + (t.kind === 'out' && t.vendorId ? ` — ${vendorName(t.vendorId)}` : '');
   const textOf = (t, c) => [t.date, t.docNo||'', t.voucherNo||'', kindOf(t), descOf(t), fundLabel(t), acctOf(t)][c];
-  let list = txnsIn(R.start, R.end);
+  let list = txnsIn(R.start, R.end).filter(t => !whtFolded(t));
   if(q) list = list.filter(t => [t.docNo, t.voucherNo, t.desc, t.note, t.payer, vendorName(t.vendorId), fundLabel(t), t.chequeNo, (txnTotal(t)/100).toFixed(2)].join(' ').toLowerCase().includes(q));
   list = listSortApply(list, sortS, textOf);
   const rows = list.map(t => ({
-    c:[thDate(t.date), t.docNo||'', t.voucherNo||'', kindOf(t), descOf(t), fundLabel(t), acctOf(t),
-       t.kind === 'in' ? txnTotal(t) : null, t.kind === 'out' ? txnTotal(t) : null],
+    c:[thDate(t.date), t.docNo||'', t.voucherNo||'', kindOf(t), descOf(t) + (whtTaxOf(t) ? ` (ยอดเต็ม ${fmt(txnTotal(t))} หักภาษี ${fmt(whtTaxOf(t))})` : ''), fundLabel(t), acctOf(t),
+       t.kind === 'in' ? txnTotal(t) : null, t.kind === 'out' ? netTotal(t) : null],
     act: withAct ? `<button class="btn sm" data-act="editTxn" data-id="${t.id}">แก้ไข</button> <button class="btn sm danger" data-act="delTxn" data-id="${t.id}">ลบ</button>` : undefined,
   }));
-  rows.push({c:['','','','',`รวม ${list.length} รายการ`,'','', sum(list.filter(t=>t.kind==='in').map(txnTotal)), sum(list.filter(t=>t.kind==='out').map(txnTotal))], cls:'total', act: withAct ? '' : undefined});
+  rows.push({c:['','','','',`รวม ${list.length} รายการ`,'','', sum(list.filter(t=>t.kind==='in').map(txnTotal)), sum(list.filter(t=>t.kind==='out').map(netTotal))], cls:'total', act: withAct ? '' : undefined});
   return {
     sheet:'รายการทั้งหมด', title:'รายการรับ-จ่ายทั้งหมด', sub:subOf(p, q ? `ค้นหา “${q}”` : ''), actHead: withAct ? 'จัดการ' : null,
     sortable: withAct,   // หัวตารางกดเรียงได้ (ดู ACT.lsort)
