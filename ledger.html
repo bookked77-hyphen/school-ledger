@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.7">
+<meta name="app-version" content="9.0.8">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0007"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0008"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -1655,16 +1655,26 @@ function newForm(kind, keep){
     rBook: keep?.rBook ?? (rcptBooks()[0] || ''), rNo:'',
     desc:'', payer:'', vendor:'', projectId:'', accountId: keep?.accountId || (kind === 'in' ? 'cash' : (findIn('funds', f0)?.acctId || banks()[0]?.id || 'cash')),
     method: 'transfer', payType:'voucher', chequeNo:'', items:[{fundId: f0, amount:''}],
-    fromId:'cash', toId: banks()[0]?.id || 'cash', amount:'', note:'', wht:false, whtRate:'1'};
+    fromId:'cash', toId: banks()[0]?.id || 'cash', amount:'', note:'', wht:false, whtRate:'1', whtMode:'net', whtAmt:''};
 }
 /* หักภาษี ณ ที่จ่าย (ฟอร์มจ่าย): จ่ายยอดเต็มจากประเภทเงินต้นทาง + สร้างรายการ "รับ" ประเภทเงินภาษี (f_tax) ยอดที่หัก เข้าบัญชีเดียวกัน วันเดียวกัน
    ผล: ประเภทต้นทางลดเต็มยอด · ภาษีเพิ่ม · บัญชีลดเฉพาะยอดสุทธิที่โอนจริง · ตอนนำส่งสรรพากรจึงจ่ายประเภทภาษีได้ไม่ติดลบ
    รายการรับผูกด้วย whtFor = id รายการจ่าย (t.wht = {rate, amount, txnId}) — แก้/ลบรายการจ่ายแล้วรายการรับตามไปด้วย */
 const WHT_FUND = 'f_tax';
+/* F.whtMode: 'net' (ค่าตั้งต้น) = ยอดที่กรอกคือ "หลังหักภาษีแล้ว" (ตัวเลขที่ฝ่ายการเงินส่งมา) → ยอดเต็ม = สุทธิ + ภาษี, ภาษี = สุทธิ × r/(100−r)
+                      'gross'     = ยอดที่กรอกคือยอดเต็มก่อนหัก → ภาษี = เต็ม × r/100
+   F.whtAmt (ไม่บังคับ) = ยอดภาษีที่ฝ่ายการเงินระบุมาเอง ใช้แทนการคำนวณ (กระจายตามสัดส่วนถ้ามีหลายบรรทัด)
+   คืน items = ยอดเต็มต่อบรรทัดของ F.items (ลำดับเดียวกัน; บรรทัดว่าง = 0) ที่จะบันทึกเป็นรายการจ่าย */
 function whtOf(F){
-  const gross = sum(F.items.map(i => parseMoney(i.amount) || 0)), rate = parseFloat(String(F.whtRate).replace(',', '.')) || 0;
-  const tax = Math.round(gross * rate / 100);
-  return {gross, rate, tax, net:gross - tax};
+  const rate = parseFloat(String(F.whtRate).replace(',', '.')) || 0, isNet = F.whtMode !== 'gross';
+  const base = F.items.map(i => String(i.amount).trim() === '' ? 0 : (parseMoney(i.amount) || 0));
+  const sumB = sum(base), mraw = String(F.whtAmt ?? '').trim(), manual = mraw === '' ? null : parseMoney(mraw);
+  const last = base.reduce((m, b, i) => b > 0 ? i : m, -1);
+  let taxes;
+  if(manual != null && !isNaN(manual) && sumB > 0){ let left = manual; taxes = base.map((b, i) => { const v = i === last ? left : Math.round(manual * b / sumB); left -= v; return b > 0 ? v : 0; }); }
+  else taxes = base.map(b => isNet ? (rate < 100 ? Math.round(b * rate / (100 - rate)) : 0) : Math.round(b * rate / 100));
+  const items = base.map((b, i) => isNet ? b + taxes[i] : b), tax = sum(taxes), gross = sum(items);
+  return {rate, items, tax, gross, net:gross - tax, manual: manual != null && !isNaN(manual)};
 }
 function formFromTxn(t){
   const r = t.kind === 'in' ? rcptParse(t.docNo) : null;
@@ -1672,7 +1682,7 @@ function formFromTxn(t){
     rBook: r ? r.book : '', rNo: r ? (r.to > r.from ? `${r.from}-${r.to}` : String(r.from)) : (t.docNo||''),
     desc:t.desc||'', payer:t.payer||'', vendor:vendorName(t.vendorId), projectId:t.projectId||'', accountId:t.accountId||'cash',
     method:t.method||'transfer', payType:t.payType||'voucher', chequeNo:t.chequeNo||'', items:t.items.length ? t.items.map(i => ({fundId:i.fundId, catId:i.catId||'', amount:plainMoney(i.amount)})) : [{fundId:leafFunds()[0]?.id||'', amount:''}],
-    fromId:t.fromId||'cash', toId:t.toId||banks()[0]?.id||'cash', amount:'', note:t.note||'', wht:!!t.wht, whtRate:t.wht ? String(t.wht.rate) : '1'};
+    fromId:t.fromId||'cash', toId:t.toId||banks()[0]?.id||'cash', amount:'', note:t.note||'', wht:!!t.wht, whtRate:t.wht ? String(t.wht.rate) : '1', whtMode: t.wht ? 'gross' : 'net', whtAmt: t.wht?.fixed ? plainMoney(t.wht.amount) : ''};   // แก้ไข: ยอดที่บันทึกคือยอดเต็มแล้ว
 }
 
 /* ---------- หน้าจอ ---------- */
@@ -1786,9 +1796,11 @@ const VIEWS = {
         const w = whtOf(F), taxFund = findIn('funds', WHT_FUND);
         h += `<div class="wht-box no-print" style="margin:8px 0;padding:8px 10px;border:1px dashed var(--line);border-radius:6px">
           <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-f="wht" style="width:auto"${F.wht ? ' checked' : ''}> หักภาษี ณ ที่จ่าย</label>
-          ${F.wht ? ` อัตรา <input data-f="whtRate" class="money" style="width:64px" inputmode="decimal" value="${esc(F.whtRate)}"> % ของยอดรวมด้านบน
-            → ภาษีที่หัก <b>${fmt(w.tax)}</b> บาท · จ่ายจริง (สุทธิ) <b>${fmt(w.net)}</b> บาท
-            <div class="mut">ใส่จำนวนเงินเป็น <b>ยอดเต็มก่อนหัก</b> · โปรแกรมจะสร้างรายการรับ “${esc(taxFund?.name || 'เงินภาษีหัก ณ ที่จ่าย')}” ${fmt(w.tax)} ให้เอง (บัญชีและวันที่เดียวกัน) · ตอนนำส่งสรรพากร ลง “จ่าย” ประเภทเงินภาษี</div>${taxFund ? '' : '<div class="k-out">ไม่พบประเภทเงินภาษีหัก ณ ที่จ่าย (ข้อมูลหลัก > ประเภทเงิน)</div>'}` : ' <span class="mut">ติ๊กเมื่อจ่ายสุทธิหลังหักภาษี — โปรแกรมจะลงภาษีให้ครบทั้งสองรายการ</span>'}</div>`;
+          ${F.wht ? ` อัตรา <input data-f="whtRate" class="money" style="width:64px" inputmode="decimal" value="${esc(F.whtRate)}"> %
+            · จำนวนเงินที่กรอกด้านบนคือ <select data-f="whtMode" style="width:auto"><option value="net"${F.whtMode !== 'gross' ? ' selected' : ''}>ยอดหลังหักภาษีแล้ว (ที่จ่ายจริง)</option><option value="gross"${F.whtMode === 'gross' ? ' selected' : ''}>ยอดเต็มก่อนหักภาษี</option></select>
+            · ภาษีที่ฝ่ายการเงินระบุ (ถ้ามี) <input data-f="whtAmt" class="money" style="width:90px" inputmode="decimal" placeholder="คำนวณเอง" value="${esc(F.whtAmt)}">
+            <div style="margin-top:4px">→ ยอดเต็มก่อนหัก <b>${fmt(w.gross)}</b> · ภาษีที่หัก <b>${fmt(w.tax)}</b> · จ่ายจริง (สุทธิ) <b>${fmt(w.net)}</b> บาท</div>
+            <div class="mut">โปรแกรมบันทึกรายการจ่าย “ยอดเต็ม” ${fmt(w.gross)} และสร้างรายการรับ “${esc(taxFund?.name || 'เงินภาษีหัก ณ ที่จ่าย')}” ${fmt(w.tax)} ให้เอง (บัญชีและวันที่เดียวกัน) · ตอนนำส่งสรรพากร ลง “จ่าย” ประเภทเงินภาษี</div>${taxFund ? '' : '<div class="k-out">ไม่พบประเภทเงินภาษีหัก ณ ที่จ่าย (ข้อมูลหลัก > ประเภทเงิน)</div>'}` : ' <span class="mut">ติ๊กเมื่อจ่ายสุทธิหลังหักภาษี — กรอกยอดที่โอนจริงได้เลย โปรแกรมคำนวณภาษีและลงให้ครบทั้งสองรายการ</span>'}</div>`;
       }
       const kids = F.kind !== 'xfer' && F.items.map(it => findIn('funds', it.fundId)?.parentId).find(Boolean);
       if(kids && F.items.length === 1) h += `<p class="mut no-print">เงินรายได้แยกหมวด: กด <button class="btn sm" data-act="splitRev" data-p="${kids}">เพิ่มทุกหมวดของ ${esc(fundName(kids))}</button> แล้วกรอกเฉพาะหมวดที่มียอด (หมวดที่เว้นว่างจะถูกตัดออกตอนบันทึก)</p>`;
@@ -2015,8 +2027,15 @@ function saveTxn(){
   // ประเภทเงิน + จำนวนเงิน (หลายบรรทัด: ตัดบรรทัดที่เว้นว่างออก)
   const filled = F.items.filter(it => String(it.amount).trim() !== '');
   if(!filled.length) return alert('กรุณากรอกจำนวนเงิน');
+  // หักภาษี ณ ที่จ่าย: รายการจ่ายบันทึกเป็นยอดเต็ม (ถ้ากรอกยอดหลังหัก จะบวกภาษีกลับให้)
+  const W = F.kind === 'out' && F.wht && F.payType !== 'loan' ? whtOf(F) : null;
+  if(W){
+    if(!findIn('funds', WHT_FUND)) return alert('ไม่พบประเภทเงิน “เงินภาษีหัก ณ ที่จ่าย” (ข้อมูลหลัก > ประเภทเงิน)');
+    if(!(W.rate > 0 && W.rate <= 15)) return alert('อัตราภาษีไม่ถูกต้อง (เช่น 1 หรือ 3)');
+    if(W.manual && !(W.tax >= 0 && W.tax < W.gross)) return alert('ยอดภาษีที่ระบุไม่ถูกต้อง');
+  }
   for(const it of filled){
-    const a = parseMoney(it.amount);
+    const a = W ? W.items[F.items.indexOf(it)] : parseMoney(it.amount);
     if(!it.fundId && F.kind !== 'xfer') return alert('กรุณาเลือกประเภทเงิน');
     if(it.fundId && isParent(it.fundId)) return alert(`“${fundName(it.fundId)}” เป็นหัวหมวด กรุณาเลือกหมวดย่อย`);
     if(!(a > 0)) return alert(`จำนวนเงินของ “${it.fundId ? fundName(it.fundId) : 'ไม่ระบุประเภทเงิน'}” ไม่ถูกต้อง`);
@@ -2065,12 +2084,10 @@ function saveTxn(){
   // หักภาษี ณ ที่จ่าย → รายการรับภาษีที่ผูกกัน
   const oldWht = old?.wht ? findIn('txns', old.wht.txnId) : null;
   let whtMsg = '';
-  if(F.kind === 'out' && F.wht && t.payType !== 'loan'){
-    const w = whtOf(F);
-    if(!findIn('funds', WHT_FUND)) return alert('ไม่พบประเภทเงิน “เงินภาษีหัก ณ ที่จ่าย” (ข้อมูลหลัก > ประเภทเงิน)');
-    if(!(w.rate > 0 && w.rate <= 15)) return alert('อัตราภาษีไม่ถูกต้อง (เช่น 1 หรือ 3)');
+  if(W){
+    const w = W;
     if(w.tax > 0){
-      t.wht = {rate:w.rate, amount:w.tax, txnId:oldWht?.id || uid()};
+      t.wht = {rate:w.rate, amount:w.tax, txnId:oldWht?.id || uid(), ...(w.manual ? {fixed:true} : {})};
       upsert('txns', {id:t.wht.txnId, kind:'in', date:iso, desc:`หักภาษี ณ ที่จ่าย ${w.rate}% — ${t.desc}`, note:'', createdAt:oldWht?.createdAt || now(),
         items:[{fundId:WHT_FUND, amount:w.tax}], accountId:t.accountId, docNo:'', payer:'', method:t.accountId === 'cash' ? 'cash' : 'transfer', whtFor:t.id});
       whtMsg = `\n+ รับภาษีหัก ณ ที่จ่าย ${fmt(w.tax)} (จ่ายจริง ${fmt(w.net)})`;
@@ -2246,7 +2263,7 @@ document.addEventListener('click', e => {
   if(el.tagName === 'A') e.preventDefault();
   const fn = ACT[el.dataset.act]; if(fn) fn(el);
 });
-const STRUCT = new Set(['accountId','method','useVoucher','fromId','toId','payType','wht','whtRate']);
+const STRUCT = new Set(['accountId','method','useVoucher','fromId','toId','payType','wht','whtRate','whtMode','whtAmt']);
 document.addEventListener('input', e => {
   const el = e.target;
   if(el.dataset.f !== undefined && V.F){
