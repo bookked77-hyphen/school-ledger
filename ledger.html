@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.8">
+<meta name="app-version" content="9.0.9">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0008"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0009"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -158,7 +158,7 @@ const sum = a => a.reduce((s, x) => s + (x || 0), 0);
 const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const MONTHS_FULL = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const FY_MONTHS = [10,11,12,1,2,3,4,5,6,7,8,9];
-const COLLS = ['funds','accounts','vendors','projects','signers','txns','cats'];
+const COLLS = ['funds','accounts','vendors','projects','signers','txns','cats','log'];
 /* หมวดย่อยภายในประเภทเงินหนึ่ง (ไม่ใช่หัวหมวดของทะเบียน) — ติดที่บรรทัดรายการ items[].catId ใช้สรุปตามหมวดท้ายทะเบียนของประเภทเงินนั้น
    ชุดตั้งต้น: รายได้อื่น/เบ็ดเตล็ด (r_misc) · เพิ่ม/แก้/ลบเองได้ที่ ข้อมูลหลัก > หมวดย่อย · id คงที่ + updatedAt:1 ให้การลบ (tombstone) ชนะเสมอ */
 const CAT_SEED = {r_misc:['ทุนการศึกษา','ผ้าป่าการศึกษา','ค่าเช่าโรงอาหาร','ค่ารถรับส่ง','ค่าน้ำประปา/ค่าไฟฟ้า','ค่าเช่าสถานที่','ค่าอื่น ๆ']};
@@ -301,7 +301,7 @@ function defaultData(fy){
     meta: {},
     funds: PRESET_FUNDS.map(([id, group, name, cat, acctId, bf, parentId], i) => ({id, group, name, cat, acctId, parentId:parentId||'', bf:st(bf), order:i+1, updatedAt:t})),
     accounts: PRESET_ACCTS.map(([id, kind, name, bf, inCash], i) => ({id, kind, name, bank:'', number:'', bf:st(bf), noCash: inCash ? '' : '1', order:i, ...rptFields(id, i), updatedAt:t})),
-    vendors: [], projects: [], signers: [], txns: [], cats: [], deleted: {},
+    vendors: [], projects: [], signers: [], txns: [], cats: [], log: [], deleted: {},
   };
   seedCats(d);
   return d;
@@ -356,12 +356,90 @@ const fundName = id => findIn('funds', id)?.name || '(ไม่พบประ�
 const acctName = id => findIn('accounts', id)?.name || '(ไม่พบบัญชี)';
 const vendorName = id => findIn('vendors', id)?.name || '';
 
+/* ---------- ประวัติการแก้ไข (D.log) / ถังขยะ / เลิกทำ ----------
+   ทุกการเพิ่ม-แก้-ลบ ผ่าน upsert()/removeRec() จะบันทึกเข้า D.log (เก็บตลอดปีงบ, รวมข้ามเครื่องตาม id):
+   {id, grp, seq, at, who, op: create|edit|delete, rs:1 ถ้าเป็นการกู้คืน, coll, recId, label, chg, before (ข้อมูลก่อนแก้/ก่อนลบ)}
+   grp = การกระทำหนึ่งครั้งของผู้ใช้ (คั่นที่ commit()) — เช่น แก้รายการจ่ายที่หักภาษี = รายการจ่าย + รายการรับภาษี อยู่กลุ่มเดียวกัน กู้คืนทีเดียวได้ทั้งคู่
+   กู้คืน = ใส่ข้อมูล `before` กลับ (หรือลบรายการที่เพิ่ม) แล้วบันทึกการกู้คืนเป็นกลุ่มใหม่ → ย้อนการกู้คืนได้อีก */
+let CUR_GRP = null, LOG_SEQ = 0;
+const grpId = () => CUR_GRP ||= uid();
+const clone = o => o == null ? o : JSON.parse(JSON.stringify(o));
+const strip = r => JSON.stringify(r, (k, v) => k === 'updatedAt' ? undefined : v);
+function labelOf(c, r){
+  if(c === 'txns') return `${r.docNo || thDate(r.date)} ${r.desc || ''} ${fmt(txnTotal(r))}`.trim();
+  return r.name || r.id;
+}
+function diffText(c, a, b){
+  const parts = [], pick = (k, lab, f = x => x) => { if(JSON.stringify(a[k] ?? '') !== JSON.stringify(b[k] ?? '')) parts.push(`${lab}: ${(a[k] ? f(a[k]) : '') || '—'} → ${(b[k] ? f(b[k]) : '') || '—'}`); };
+  if(c === 'txns'){
+    pick('date', 'วันที่', thDate); pick('docNo', 'เลขที่'); pick('voucherNo', 'ฎีกา'); pick('desc', 'รายการ'); pick('accountId', 'บัญชี', acctName);
+    pick('kind', 'ชนิด', k => ({in:'รับ', out:'จ่าย', xfer:'โอน'}[k] || k));
+    if(txnTotal(a) !== txnTotal(b)) parts.push(`ยอด: ${fmt(txnTotal(a))} → ${fmt(txnTotal(b))}`);
+    const fs = t => JSON.stringify((t.items || []).map(i => [i.fundId, i.catId || '']).sort());
+    if(fs(a) !== fs(b)) parts.push('ประเภทเงิน/หมวดย่อยเปลี่ยน');
+    pick('note', 'หมายเหตุ'); pick('payer', 'รับจาก'); pick('loanCleared', 'ส่งใช้เงินยืม', () => 'ใช่'); pick('chequeCleared', 'ขึ้นเงินเช็ค', () => 'ใช่');
+    if(JSON.stringify(a.wht || null) !== JSON.stringify(b.wht || null)) parts.push(`หักภาษี: ${a.wht ? a.wht.rate + '%' : '—'} → ${b.wht ? b.wht.rate + '%' : '—'}`);
+  } else {
+    for(const k of new Set([...Object.keys(a), ...Object.keys(b)])) if(!['updatedAt', 'createdAt', 'order', 'id'].includes(k)) pick(k, k === 'name' ? 'ชื่อ' : k === 'bf' ? 'ยอดยกมา' : k, k === 'bf' ? v => fmt(v) : x => x);
+  }
+  return parts.join(' · ');
+}
+function logAdd(op, c, recId, before, after){
+  if(c === 'log' || S.noLog) return;
+  (D.log ||= []).push({id:uid(), grp:grpId(), seq:LOG_SEQ++, at:now(), who:S.machine || '', op, rs:S.restoring ? 1 : 0, coll:c, recId,
+    rel:(before || after)?.whtFor ? 1 : 0, label:labelOf(c, before || after), chg: op === 'edit' ? diffText(c, before, after) : '', before:clone(before), updatedAt:now()});
+}
 function upsert(c, rec){
+  const old = c === 'log' ? null : D[c].find(x => x.id === rec.id), snap = clone(old);
   rec.updatedAt = now();
   const i = D[c].findIndex(x => x.id === rec.id);
   if(i >= 0) D[c][i] = rec; else D[c].push(rec);
+  if(c !== 'log' && (!snap || strip(snap) !== strip(rec))) logAdd(snap ? 'edit' : 'create', c, rec.id, snap, rec);
 }
-function removeRec(c, id){ D[c] = D[c].filter(x => x.id !== id); D.deleted[id] = now(); }
+function removeRec(c, id){
+  const old = D[c].find(x => x.id === id);
+  D[c] = D[c].filter(x => x.id !== id); D.deleted[id] = now();
+  if(old) logAdd('delete', c, id, old, null);
+}
+/* กู้คืนทั้งกลุ่ม (ย้อนจากท้ายไปต้น) — คืนรหัสกลุ่มของการกู้คืนนี้ (ใช้ทำซ้ำ/เลิกทำต่อได้) */
+function logGroup(g){ return (D.log || []).filter(e => e.grp === g).sort((a, b) => a.at - b.at || a.seq - b.seq); }
+function entryState(e){   // สถานะปัจจุบันของรายการที่ e แตะ: จะย้อนแล้วเปลี่ยนอะไรไหม
+  const cur = D[e.coll]?.find(x => x.id === e.recId);
+  if(e.op === 'delete') return cur ? 'done' : 'ok';
+  if(e.op === 'create') return cur ? 'ok' : 'done';
+  return cur && strip(cur) !== strip(e.before) ? 'ok' : 'done';
+}
+function restoreGroup(g){
+  const es = logGroup(g).reverse(); if(!es.length) return null;
+  CUR_GRP = null; S.restoring = true; let n = 0;
+  try{
+    for(const e of es){
+      if(entryState(e) !== 'ok' || !D[e.coll]) continue;
+      if(e.op === 'create') removeRec(e.coll, e.recId);
+      else { if(e.op === 'delete') delete D.deleted[e.recId]; upsert(e.coll, clone(e.before)); }
+      n++;
+    }
+    const g2 = n ? CUR_GRP : null;
+    if(n) commit();
+    return g2;
+  } finally { S.restoring = false; }
+}
+function groupInfo(g){
+  const es = logGroup(g), main = es.find(e => e.coll === 'txns' && !e.rel) || es.find(e => e.coll === 'txns') || es[0];
+  return main ? {main, n:es.length, label:main.label, op:es.some(e => e.rs) ? 'restore' : main.op, at:main.at, who:main.who, chg:es.map(e => e.chg).filter(Boolean).join(' · ')} : null;
+}
+function doUndo(){
+  const g = (S.undo ||= []).pop(); if(!g) return toast('ไม่มีรายการให้เลิกทำ');
+  const info = groupInfo(g), g2 = restoreGroup(g);
+  if(g2) (S.redo ||= []).push(g2);
+  toast(g2 ? `เลิกทำแล้ว: ${info?.label || ''}` : 'เลิกทำไม่ได้ (ข้อมูลเปลี่ยนไปแล้ว)', 4000);
+}
+function doRedo(){
+  const g = (S.redo ||= []).pop(); if(!g) return toast('ไม่มีรายการให้ทำซ้ำ');
+  const info = groupInfo(g), g2 = restoreGroup(g);
+  if(g2) (S.undo ||= []).push(g2);
+  toast(g2 ? `ทำซ้ำแล้ว: ${info?.label || ''}` : 'ทำซ้ำไม่ได้ (ข้อมูลเปลี่ยนไปแล้ว)', 4000);
+}
 
 /* ---------- การคำนวณ ---------- */
 const txnTotal = t => t.kind === 'xfer' && !t.items.length ? (t.amount||0) : sum(t.items.map(i => i.amount));
@@ -1551,13 +1629,13 @@ async function applyLocalDefaults(){
   if(S.mode !== 'fs' || D.settings.localDefaults) return;
   let cfg;
   try{ cfg = JSON.parse(await (await (await S.dataDir.getFileHandle('ค่าตั้งต้นโรงเรียน.json')).getFile()).text()); }catch{ return; }
-  const t = now(); let added = 0;
+  const t = now(); let added = 0; S.noLog = true;   // การเติมค่าตั้งต้นไม่ใช่การกระทำของผู้ใช้ → ไม่ลงประวัติ/เลิกทำ
   const roles = new Set((cfg.signers||[]).map(s => s.role));
   for(const role of roles){
     if(D.signers.some(s => s.role === role)) continue;
     for(const s of cfg.signers.filter(x => x.role === role)){ upsert('signers', {id:s.id || uid(), name:s.name||'', position:s.position||'', role, updatedAt:t}); added++; }
   }
-  D.settings.localDefaults = 1; D.settings.updatedAt = t;
+  D.settings.localDefaults = 1; D.settings.updatedAt = t; S.noLog = false;
   await commit();
   if(added) toast(`เติมผู้ลงนามตั้งต้น ${added} คนแล้ว (แก้ได้ที่ ข้อมูลหลัก > ผู้ลงนาม)`, 5000);
 }
@@ -1591,7 +1669,11 @@ function persist(){
   if(S.mode === 'local'){ localStorage.setItem(LS_KEY, JSON.stringify(D)); S.dirty = false; setStatus('บันทึกในเบราว์เซอร์แล้ว', 'ok'); }
   if(S.mode === 'demo'){ S.dirty = false; setStatus('โหมดทดลอง (ไม่บันทึก)', 'busy'); }
 }
-function commit(){ D.meta = {savedAt:now(), savedBy:S.machine||'ไม่ระบุชื่อเครื่อง'}; S.dirty = true; render(); return persist(); }
+function commit(){
+  if(CUR_GRP && !S.restoring){ (S.undo ||= []).push(CUR_GRP); if(S.undo.length > 50) S.undo.shift(); S.redo = []; }
+  CUR_GRP = null;
+  D.meta = {savedAt:now(), savedBy:S.machine||'ไม่ระบุชื่อเครื่อง'}; S.dirty = true; render(); return persist();
+}
 function checkRemote(){
   if(S.mode !== 'fs') return;
   return enqueue(async () => {
@@ -1646,7 +1728,7 @@ function sampleData(){
 /* ---------- สถานะหน้าจอ ---------- */
 const V = {tab:'entry', period:'all', fundId:null, acctId:'cash', master:'funds', mEdit:null, search:'', F:null, cashView:'form', dailyDate:null};
 function resetUI(){
-  V.F = newForm('in'); V.mEdit = null; V.fundId = funds()[0]?.id; V.acctId = banks()[0]?.id || 'cash';
+  V.F = newForm('in'); V.mEdit = null; V.fundId = funds()[0]?.id; V.acctId = banks()[0]?.id || 'cash'; S.undo = []; S.redo = [];
   const last = fyTxns().slice(-1)[0]; V.dailyDate = last ? last.date : (fyOf(todayISO()) === D.fy ? todayISO() : fyRange(D.fy).start);
 }
 function newForm(kind, keep){
@@ -1715,13 +1797,17 @@ function welcomeHTML(){
   <hr><button class="btn" data-act="demo">ลองใช้ด้วยข้อมูลตัวอย่าง (ไม่บันทึกอะไรลงไฟล์)</button>
   </div></main>${CREDIT}`;
 }
-const TABS = [['entry','บันทึกรายการ'],['list','รายการทั้งหมด'],['cash','สมุดเงินสด'],['fund','ทะเบียนคุมแยกประเภท'],['bank','ทะเบียนเงินฝาก / เงินสด'],['daily','รายงานคงเหลือประจำวัน'],['cheque','ทะเบียนคุมเช็ค'],['loan','ทะเบียนเงินยืม'],['sum','สรุป / ตรวจยอด'],['master','ข้อมูลหลัก'],['file','ไฟล์ / ตั้งค่า']];
+const TABS = [['entry','บันทึกรายการ'],['list','รายการทั้งหมด'],['cash','สมุดเงินสด'],['fund','ทะเบียนคุมแยกประเภท'],['bank','ทะเบียนเงินฝาก / เงินสด'],['daily','รายงานคงเหลือประจำวัน'],['cheque','ทะเบียนคุมเช็ค'],['loan','ทะเบียนเงินยืม'],['sum','สรุป / ตรวจยอด'],['history','ประวัติ / ถังขยะ'],['master','ข้อมูลหลัก'],['file','ไฟล์ / ตั้งค่า']];
+function undoBtnsHTML(){
+  const u = (S.undo || []).slice(-1)[0], r = (S.redo || []).slice(-1)[0], iu = u && groupInfo(u), ir = r && groupInfo(r);
+  return `<button class="btn sm" data-act="undo"${iu ? '' : ' disabled'} title="${iu ? 'เลิกทำ: ' + esc(iu.label) + ' (Ctrl+Z)' : 'ยังไม่มีสิ่งที่เลิกทำได้ในรอบนี้'}">↶ เลิกทำ</button><button class="btn sm" data-act="redo"${ir ? '' : ' disabled'} title="${ir ? 'ทำซ้ำ: ' + esc(ir.label) + ' (Ctrl+Y)' : 'ไม่มีสิ่งที่ทำซ้ำได้'}">↷ ทำซ้ำ</button>`;
+}
 function shellHTML(){
   const yearSel = S.mode === 'fs' && S.years.length > 1
     ? `<select id="yearSel">${S.years.map(y => `<option${y === D.fy ? ' selected' : ''}>${y}</option>`).join('')}</select>` : `<b>${D.fy}</b>`;
   return `<header><h1>ทะเบียนคุมเงิน</h1><span class="school">${esc(D.settings.school || '(ยังไม่ได้ตั้งชื่อโรงเรียน — ตั้งที่ ไฟล์ / ตั้งค่า)')}</span><span class="sp"></span>
     <span>ปีงบประมาณ ${yearSel}</span><span class="status ${S.statusCls}" id="status">${esc(S.status)}</span>
-    <span class="mach">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span><button class="btn sm" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button><button class="btn sm" data-act="fbOpen" title="แจ้งปัญหา ขอปรับปรุง หรือข้อแนะนำ ถึงผู้พัฒนา (แนบรูปได้)">💬 แจ้งปัญหา / ข้อเสนอแนะ</button></header>
+    <span class="mach">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span>${undoBtnsHTML()}<button class="btn sm" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button><button class="btn sm" data-act="fbOpen" title="แจ้งปัญหา ขอปรับปรุง หรือข้อแนะนำ ถึงผู้พัฒนา (แนบรูปได้)">💬 แจ้งปัญหา / ข้อเสนอแนะ</button></header>
   <nav>${TABS.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${V.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
   <main>${bannersHTML()}${VIEWS[V.tab]()}</main>${CREDIT}`;
 }
@@ -1866,6 +1952,28 @@ const VIEWS = {
         <td class="money ${r && r.diff ? 'neg' : ''}">${r ? (r.diff ? fmt(r.diff) : '✓ ตรงกัน') : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="mut">ยังไม่มีบัญชีธนาคาร</td></tr>'}
       </tbody></table></div>`;
     return h;
+  },
+  history(){
+    const when = at => { const d = new Date(at), p = n => String(n).padStart(2, '0'); return `${thDate(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`)} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+    const gs = new Map(); for(const e of (D.log || [])){ if(!gs.has(e.grp)) gs.set(e.grp, []); gs.get(e.grp).push(e); }
+    const all = [...gs.keys()].map(g => ({g, es:logGroup(g), ...groupInfo(g)})).filter(r => r.main).sort((a, b) => b.at - a.at || b.main.seq - a.main.seq);
+    const inTrash = r => r.es.some(e => e.op === 'delete' && !e.rs && entryState(e) === 'ok');
+    const f = V.hfilter || '', q = (V.hsearch || '').trim().toLowerCase();
+    const KIND = {create:'เพิ่ม', edit:'แก้ไข', delete:'ลบ', restore:'กู้คืน/ย้อน'}, ACTL = {create:'ยกเลิกการเพิ่ม', edit:'กลับไปเป็นก่อนแก้', delete:'กู้คืน', restore:'ย้อนการกู้คืน'};
+    let rows = all.filter(r => f === 'trash' ? inTrash(r) : f === 'edit' ? r.op === 'edit' : f === 'new' ? r.op === 'create' : true)
+      .filter(r => !q || [r.label, r.chg, r.who, ...r.es.map(e => e.recId)].join(' ').toLowerCase().includes(q));
+    const more = rows.length > 300; rows = rows.slice(0, 300);
+    const FL = [['', 'ทั้งหมด'], ['trash', `ถังขยะ (${all.filter(inTrash).length})`], ['edit', 'แก้ไข'], ['new', 'เพิ่ม']];
+    return `<div class="card"><h2>ประวัติการแก้ไข / ถังขยะ <span class="mut">— ทุกการเพิ่ม แก้ไข ลบ เก็บไว้ตลอดปีงบประมาณ ${D.fy}</span></h2>
+      <p class="mut">กู้คืนรายการที่ลบ หรือ “กลับไปเป็นก่อนแก้” ได้ทุกรายการ แม้ปิดโปรแกรมไปแล้ว · การกู้คืนก็บันทึกไว้ และย้อนได้อีก · ถ้าเพิ่งทำพลาด กด <b>↶ เลิกทำ</b> (Ctrl+Z) ที่แถบด้านบนได้เลย</p>
+      <div class="toolbar no-print"><div class="subnav" style="margin:0">${FL.map(([k, l]) => `<button data-act="hfilter" data-k="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <span class="sp"></span><input data-v="hsearch" value="${esc(V.hsearch || '')}" placeholder="ค้นหารายการ / ผู้แก้" style="max-width:260px"></div>
+      <div class="tbl-wrap"><table class="rep"><thead><tr><th>เวลา</th><th>เครื่อง</th><th>การกระทำ</th><th>รายการ</th><th>สิ่งที่เปลี่ยน</th><th class="act"></th></tr></thead><tbody>
+      ${rows.map(r => { const ok = r.es.some(e => entryState(e) === 'ok');
+        return `<tr><td class="center" style="white-space:nowrap">${when(r.at)}</td><td>${esc(r.who || '—')}</td><td class="center"><b>${KIND[r.op]}</b></td>
+          <td>${esc(r.label)}${r.n > 1 ? ` <span class="mut">(+ ${r.n - 1} ที่เกี่ยวข้อง)</span>` : ''}</td><td>${esc(r.chg || (r.op === 'delete' ? 'ลบรายการนี้' : r.op === 'create' ? 'เพิ่มรายการใหม่' : ''))}</td>
+          <td class="act">${ok ? `<button class="btn sm" data-act="restoreGrp" data-g="${r.g}">${ACTL[r.op]}</button>` : '<span class="mut">เรียบร้อยแล้ว</span>'}</td></tr>`; }).join('') || '<tr><td colspan="6" class="center mut">ยังไม่มีประวัติ (เริ่มบันทึกตั้งแต่รุ่น 9.0.9)</td></tr>'}
+      </tbody></table></div>${more ? '<p class="mut">แสดง 300 รายการล่าสุด — ใช้ช่องค้นหาเพื่อหาเก่ากว่านั้น</p>' : ''}</div>`;
   },
   master(){
     const M = MASTER[V.master];
@@ -2105,6 +2213,17 @@ function saveTxn(){
 
 const ACT = {
   tab: el => { V.tab = el.dataset.tab; render(); window.scrollTo(0, 0); },
+  undo: () => doUndo(),
+  redo: () => doRedo(),
+  hfilter: el => { V.hfilter = el.dataset.k; render(); },
+  restoreGrp: el => {
+    const g = el.dataset.g, info = groupInfo(g); if(!info) return;
+    const what = info.op === 'delete' ? 'กู้คืนรายการที่ลบ' : info.op === 'create' ? 'ยกเลิกการเพิ่ม (ลบรายการนี้ออก)' : info.op === 'restore' ? 'ย้อนการกู้คืนนี้' : 'กลับไปเป็นข้อมูลก่อนแก้';
+    if(!confirm(`${what}\n\n${info.label}${info.chg ? '\n' + info.chg : ''}\n\nดำเนินการหรือไม่`)) return;
+    const g2 = restoreGroup(g);
+    if(g2){ (S.undo ||= []).push(g2); S.redo = []; render(); toast('ทำแล้ว — ดูรายการได้ในประวัติ (ย้อนกลับได้อีก)', 4000); }
+    else toast('ไม่มีอะไรต้องเปลี่ยน (ข้อมูลเป็นแบบนั้นอยู่แล้ว)');
+  },
   lsort: el => {
     const c = +el.dataset.c, s = V.listSort;
     if(c === 3){ const k = s?.c === 3 ? s.k + 1 : 0; V.listSort = k >= LIST_KIND_CYCLE.length ? null : {c, d:1, k}; }
@@ -2276,6 +2395,7 @@ document.addEventListener('input', e => {
   }
   if(el.dataset.m !== undefined && V.mEdit){ V.mEdit.vals[el.dataset.m] = el.value; return; }
   if(el.dataset.v === 'search'){ V.search = el.value; clearTimeout(V._st); V._st = setTimeout(render, 250); return; }
+  if(el.dataset.v === 'hsearch'){ V.hsearch = el.value; clearTimeout(V._st); V._st = setTimeout(render, 250); return; }
   if(el.dataset.machine !== undefined){ S.machine = el.value.trim(); localStorage.setItem(LS_MACHINE, S.machine); const m = $('.mach'); if(m) m.textContent = 'เครื่อง: ' + (S.machine || 'ไม่ระบุ'); }
 });
 document.addEventListener('change', e => {
@@ -2302,12 +2422,18 @@ document.addEventListener('change', e => {
   }
   if(el.id === 'dailyIn'){ const iso = parseBE(el.value); if(!iso) return alert('วันที่ไม่ถูกต้อง เช่น 8/11/2569'); V.dailyDate = iso; render(); return; }
   if(el.dataset.v === 'dailyDate'){ if(el.value) V.dailyDate = el.value; render(); return; }
-  if(el.dataset.v !== undefined && el.dataset.v !== 'search'){ V[el.dataset.v] = el.value; if(el.dataset.v === 'fundId') V.fundCat = ''; render(); return; }
+  if(el.dataset.v !== undefined && el.dataset.v !== 'search' && el.dataset.v !== 'hsearch'){ V[el.dataset.v] = el.value; if(el.dataset.v === 'fundId') V.fundCat = ''; render(); return; }
   if(el.dataset.s !== undefined){ D.settings = {...D.settings, [el.dataset.s]:el.value.trim(), updatedAt:now()}; commit(); }
 });
 document.addEventListener('focusout', () => { if(S.pendingRender) setTimeout(() => { if(S.pendingRender && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')) render(); }, 50); });
 document.addEventListener('keydown', e => {
   if($('#fbModal')) return;   // หน้าต่างแจ้งปัญหาเปิดอยู่
+  // Ctrl+Z / Ctrl+Y = เลิกทำ / ทำซ้ำ การบันทึก (ไม่แย่งตอนพิมพ์ในช่องกรอก — ให้ใช้ undo ของช่องนั้นเอง)
+  if((e.ctrlKey || e.metaKey) && S.mode !== 'none' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') && !$('.modal-bg, .modal')){
+    const k = e.key.toLowerCase();
+    if(k === 'z' && !e.shiftKey){ e.preventDefault(); doUndo(); return; }
+    if(k === 'y' || (k === 'z' && e.shiftKey)){ e.preventDefault(); doRedo(); return; }
+  }
   if(S.mode === 'none' || V.tab !== 'entry') return;
   if((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || e.key === 's')){ e.preventDefault(); document.activeElement?.blur?.(); saveTxn(); }
 });
