@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.12">
+<meta name="app-version" content="9.0.13">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0012"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0013"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -894,7 +894,7 @@ function dailyModel(iso){
     sheet:'รายงานคงเหลือ ' + thDate(iso), title:'รายงานคงเหลือประจำวัน', portrait:true, onePage:true,
     sub:[`ส่วนราชการ ${[D.settings.school, D.settings.office].filter(Boolean).join(' ')}`, `ประจำวันที่ ${d} เดือน ${MONTHS_FULL[mo-1]} พ.ศ. ${y+543}`],
     head:[[{t:'รายงาน'},{t:'จำนวนเงิน'},{t:'หมายเหตุ'}]],
-    cols:[{w:52,k:'text'},{w:18,k:'money'},{w:40,k:'text'}],
+    cols:[{w:52,k:'text'},{w:18,k:'money'},{w:44.75,k:'text'}],
     rows,
     sigs:[{center:`จำนวน (ตัวอักษร)  ${bahtText(tot)}`, bold:1},
           {center:'(ลงชื่อ).......................................................'},
@@ -1155,11 +1155,11 @@ const colL = i => { let s = ''; i++; while(i){ const m = (i-1) % 26; s = String.
 const XL_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00;-#,##0.00;&quot;-&quot;"/></numFmts>
-<fonts count="3"><font><sz val="16"/><name val="TH Sarabun New"/><family val="2"/></font><font><b/><sz val="16"/><name val="TH Sarabun New"/><family val="2"/></font><font><b/><sz val="18"/><name val="TH Sarabun New"/><family val="2"/></font></fonts>
+<fonts count="5"><font><sz val="16"/><name val="TH Sarabun New"/><family val="2"/></font><font><b/><sz val="16"/><name val="TH Sarabun New"/><family val="2"/></font><font><b/><sz val="18"/><name val="TH Sarabun New"/><family val="2"/></font><font><sz val="16"/><name val="TH SarabunPSK"/></font><font><b/><sz val="16"/><name val="TH SarabunPSK"/></font></fonts>
 <fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F1"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="11">
+<cellXfs count="20">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center"/></xf>
 <xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
@@ -1171,18 +1171,30 @@ const XL_STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
+<!-- 11-19: แบบรายงานคงเหลือประจำวันที่ครูบัญชีปรับไว้ (ฟอนต์ TH SarabunPSK 16, จัดกึ่งกลางแนวตั้ง) -->
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="3" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="164" fontId="4" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 function sheetXML(blocks){
   const ncol = Math.max(...blocks.map(b => b.cols.length)), last = colL(ncol-1), rows = [], merges = [], breaks = [];
   let r = 0, freeze = 0;
-  const put = (ri, ci, v, s) => { (rows[ri] ||= [])[ci] = {v, s}; };
+  const TP = !!blocks[0].onePage;   // รายงานคงเหลือประจำวัน: ใช้แบบที่ครูบัญชีปรับ (ฟอนต์ TH SarabunPSK, หัวเรื่องหนาทุกบรรทัด, จัดกึ่งกลางแนวตั้ง)
+  const SM = TP ? {1:11, 7:16, 9:17, 2:13, 3:12, 4:14, 5:19, 6:15, 8:12, 10:19} : null, sty = s => SM ? SM[s] ?? s : s;
+  const put = (ri, ci, v, s) => { (rows[ri] ||= [])[ci] = {v, s: sty(s)}; };
   const mergeRow = ri => merges.push(`A${ri+1}:${last}${ri+1}`);
   blocks.forEach((m, bi) => {
     if(bi > 0) r++;
     put(r, 0, m.title, 1); mergeRow(r); r++;
-    for(const line of subLines(m)){ put(r, 0, line, 7); mergeRow(r); r++; }
+    for(const line of subLines(m)){ put(r, 0, line, TP ? 1 : 7); mergeRow(r); r++; }
     const occ = new Set(), h0 = r;
     m.head.forEach((hr, hi) => {
       let c = 0;
@@ -1220,7 +1232,7 @@ function sheetXML(blocks){
   });
   let sd = '';
   rows.forEach((row, ri) => {
-    sd += `<row r="${ri+1}">`;
+    sd += `<row r="${ri+1}"${TP && ri < 3 ? ' ht="24.75" customHeight="1"' : TP && ri === 3 ? ' ht="24" customHeight="1"' : ''}>`;
     row.forEach((cell, ci) => {
       const ref = colL(ci) + (ri+1);
       if(cell.v == null || cell.v === '') sd += `<c r="${ref}" s="${cell.s}"/>`;
@@ -1237,7 +1249,7 @@ function sheetXML(blocks){
 <cols>${blocks[0].cols.map((c, i) => `<col min="${i+1}" max="${i+1}" width="${c.w}" customWidth="1"/>`).join('')}</cols>
 <sheetData>${sd}</sheetData>
 ${merges.length ? `<mergeCells count="${merges.length}">${merges.map(x => `<mergeCell ref="${x}"/>`).join('')}</mergeCells>` : ''}
-<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>
+${TP ? '<printOptions horizontalCentered="1"/><pageMargins left="0.64" right="0.39370078740157483" top="0.51181102362204722" bottom="0.51181102362204722" header="0.31496062992125984" footer="0.31496062992125984"/>' : '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'}
 <pageSetup paperSize="9" orientation="${blocks[0].portrait ? 'portrait' : 'landscape'}" fitToWidth="1" fitToHeight="${blocks[0].onePage ? 1 : 0}"/>
 ${breaks.length ? `<rowBreaks count="${breaks.length}" manualBreakCount="${breaks.length}">${breaks.map(b => `<brk id="${b}" max="16383" man="1"/>`).join('')}</rowBreaks>` : ''}
 </worksheet>`;
