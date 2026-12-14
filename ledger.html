@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.11">
+<meta name="app-version" content="9.0.12">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0011"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0012"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -140,6 +140,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <div id="app"></div>
 <div id="toast"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
+<input type="file" id="replaceFile" accept=".json,application/json" hidden>
 <script>
 'use strict';
 /* =========================================================================
@@ -1688,6 +1689,57 @@ function commit(){
   CUR_GRP = null;
   D.meta = {savedAt:now(), savedBy:S.machine||'ไม่ระบุชื่อเครื่อง'}; S.dirty = true; render(); return persist();
 }
+/* นำเข้าแทนที่: เขียนทับข้อมูลปีงบปัจจุบันทั้งหมดด้วยไฟล์ .json
+   - สำรองข้อมูลเดิมก่อนเสมอ (โหมดไฟล์: ข้อมูล/สำรอง/<ชื่อ>_ก่อนนำเข้า_<เวลา>.json)
+   - ทุกรายการในไฟล์ถูกประทับเวลาใหม่ และรายการเดิมที่ไม่มีในไฟล์ถูกใส่ tombstone → เครื่องอื่นที่รวมข้อมูลทีหลังจะได้ผลเดียวกัน ไม่เอาของเก่ากลับมา
+   - ต้องเป็นปีงบเดียวกับที่เปิดอยู่ */
+async function replaceFromJson(txt, name){
+  let r; try{ r = JSON.parse(txt); }catch{ throw new Error('ไม่ใช่ไฟล์ .json ที่ถูกต้อง'); }
+  if(!r || typeof r !== 'object' || !Array.isArray(r.txns) || !Array.isArray(r.funds) || !Array.isArray(r.accounts)) throw new Error('ไฟล์นี้ไม่ใช่ไฟล์ข้อมูลของโปรแกรมทะเบียนคุมเงิน');
+  r = normalize(r);
+  if(r.fy !== D.fy) throw new Error(`ไฟล์นี้เป็นปีงบประมาณ ${r.fy} แต่ที่เปิดอยู่คือปีงบประมาณ ${D.fy} — สลับไปปีงบที่ตรงกันก่อน`);
+  const when = r.meta?.savedAt ? new Date(r.meta.savedAt).toLocaleString('th-TH') : '-';
+  if(!confirm(`นำเข้าแทนที่ข้อมูลปีงบประมาณ ${D.fy}\n\nไฟล์: ${name}\n  รายการ ${r.txns.length} · บันทึกล่าสุด ${when} โดย “${r.meta?.savedBy || '-'}”\nข้อมูลปัจจุบัน: รายการ ${D.txns.length}\n\nข้อมูลปัจจุบันจะถูกเขียนทับทั้งหมด (สำรองเก็บไว้ให้ก่อน)\nดำเนินการต่อหรือไม่`)) return;
+  const old = JSON.stringify(D, null, 1), stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+  if(S.mode === 'fs'){
+    const dir = await S.dataDir.getDirectoryHandle('สำรอง', {create:true});
+    const fh = await dir.getFileHandle(S.fileName.replace('.json', `_ก่อนนำเข้า_${stamp}.json`), {create:true});
+    const w = await fh.createWritable(); await w.write(old); await w.close();
+  } else if(S.mode === 'local'){
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([old], {type:'application/json'})); a.download = `ledger-${D.fy}_ก่อนนำเข้า_${stamp}.json`; a.click();
+  }
+  const t = now(), keep = new Set();
+  for(const c of COLLS) for(const x of r[c]){ x.updatedAt = t; keep.add(x.id); }
+  const deleted = {...(r.deleted || {})};
+  for(const id of keep) delete deleted[id];
+  for(const c of COLLS) if(c !== 'log') for(const x of D[c]) if(!keep.has(x.id)) deleted[x.id] = t;
+  for(const [id, v] of Object.entries(D.deleted || {})) if(!keep.has(id)) deleted[id] = Math.max(v, deleted[id] || 0);
+  r.deleted = deleted; r.settings = {...(r.settings || {}), updatedAt:t};
+  D = r; S.undo = []; S.redo = []; CUR_GRP = null;
+  resetUI(); await commit();
+  toast(`นำเข้าแทนที่จาก ${name} แล้ว (${r.txns.length} รายการ)${S.mode === 'fs' ? '\nข้อมูลเดิมสำรองไว้ใน ข้อมูล/สำรอง/' : ''}`, 7000);
+}
+/* กู้คืนจากไฟล์สำรอง: แสดงรายการไฟล์ใน ข้อมูล/สำรอง/ (ของปีงบนี้) แล้วใช้ replaceFromJson() เขียนทับ */
+async function bkModal(){
+  if(S.mode !== 'fs') return alert('ใช้ได้เมื่อเปิดโฟลเดอร์ข้อมูลไว้ (โหมดไฟล์) — โหมดอื่นให้ใช้ปุ่ม “นำเข้าแทนที่ข้อมูลปัจจุบัน” เลือกไฟล์สำรองเอง');
+  let dir; try{ dir = await S.dataDir.getDirectoryHandle('สำรอง'); }catch{ return alert('ยังไม่มีโฟลเดอร์ ข้อมูล/สำรอง (จะมีหลังบันทึกข้อมูลครั้งแรกของวัน)'); }
+  const base = S.fileName.replace('.json', ''), list = [];
+  for await (const [name, h] of dir.entries()){
+    if(h.kind !== 'file' || !name.endsWith('.json') || !name.startsWith(base)) continue;
+    const f = await h.getFile(); list.push({name, at:f.lastModified, size:f.size});
+  }
+  list.sort((a, b) => b.at - a.at);
+  $('#updModal')?.remove();
+  const m = document.createElement('div'); m.id = 'updModal';
+  const fmtAt = at => new Date(at).toLocaleString('th-TH', {dateStyle:'medium', timeStyle:'short'});
+  m.innerHTML = `<div class="box"><h2>กู้คืนจากไฟล์สำรอง</h2>
+    <p class="mut" style="margin:0 0 8px">เลือกไฟล์ที่ต้องการ → ข้อมูลปีงบ ${D.fy} จะถูกเขียนทับด้วยไฟล์นั้น (ข้อมูลปัจจุบันถูกสำรองไว้ให้ก่อนเสมอ จึงกู้กลับได้อีก)</p>
+    <div class="updlist">${list.map((x, i) => `<div style="display:flex;gap:8px;align-items:center;padding:4px 0${i ? ';border-top:1px dashed #cbd5e1' : ''}">
+      <div style="flex:1;min-width:0"><b>${esc(fmtAt(x.at))}</b>${/ก่อนนำเข้า/.test(x.name) ? ' <span class="mut">(สำรองก่อนนำเข้า)</span>' : ''}<div class="mut" style="font-size:12px;overflow:hidden;text-overflow:ellipsis">${esc(x.name)} · ${(x.size / 1024).toFixed(0)} KB</div></div>
+      <button class="btn sm" data-act="bkRestore" data-name="${esc(x.name)}">กู้คืนไฟล์นี้</button></div>`).join('') || '<p class="mut">ยังไม่มีไฟล์สำรอง</p>'}</div>
+    <div class="row"><span class="sp"></span><button class="btn" data-act="bkClose">ปิด</button></div></div>`;
+  document.body.appendChild(m);
+}
 function checkRemote(){
   if(S.mode !== 'fs') return;
   return enqueue(async () => {
@@ -2041,8 +2093,8 @@ const VIEWS = {
       <button class="btn" data-act="checkNow">ตรวจหาการแก้ไขจากเครื่องอื่นตอนนี้</button> <button class="btn" data-act="pick">เปลี่ยนโฟลเดอร์</button>`;
     else if(S.mode === 'local') h += `<p>เก็บในเบราว์เซอร์เครื่องนี้ (ไม่ซิงก์)</p>`;
     else h += `<p>โหมดทดลอง — ไม่บันทึก</p><button class="btn" data-act="reload">ออกจากโหมดทดลอง</button>`;
-    h += `<hr><button class="btn" data-act="downloadJson">ดาวน์โหลดสำเนาข้อมูล (.json)</button> <button class="btn" data-act="importJson">รวมข้อมูลจากไฟล์ .json</button>
-      <p class="mut">“รวมข้อมูล” จะรวมรายการตาม id ไม่ลบของเดิม ใช้ได้กับไฟล์สำรองหรือไฟล์ซ้ำจาก Google Drive</p></div>`;
+    h += `<hr><button class="btn" data-act="downloadJson">ดาวน์โหลดสำเนาข้อมูล (.json)</button> <button class="btn" data-act="importJson">รวมข้อมูลจากไฟล์ .json</button> <button class="btn danger" data-act="replaceJson">นำเข้าแทนที่ข้อมูลปัจจุบัน (.json)</button>${S.mode === 'fs' ? ' <button class="btn danger" data-act="restoreBk">กู้คืนจากไฟล์สำรอง</button>' : ''}
+      <p class="mut">“รวมข้อมูล” จะรวมรายการตาม id ไม่ลบของเดิม ใช้ได้กับไฟล์สำรองหรือไฟล์ซ้ำจาก Google Drive · “นำเข้าแทนที่” จะ<b>เขียนทับข้อมูลปีงบนี้ทั้งหมด</b>ด้วยข้อมูลในไฟล์ (ระบบสำรองข้อมูลเดิมไว้ให้ก่อนเสมอ และเครื่องอื่นจะได้ข้อมูลใหม่ตามด้วย)</p></div>`;
     h += `<div class="card"><h2>รุ่นโปรแกรม</h2><p>ใช้อยู่: <b>รุ่น ${esc(APP_VER)}</b>${APP_DATE ? ` (${esc(APP_DATE)})` : ''}
       ${U.info ? ` · มีรุ่นใหม่: <b>รุ่น ${esc(U.info.version)}</b>` : U.checkedAt ? ' · เป็นรุ่นล่าสุดแล้ว' : U.err ? ` · ตรวจไม่ได้ (${esc(U.err)})` : ''}</p>
       <button class="btn" data-act="checkUpd">ตรวจหารุ่นใหม่</button>${U.info && S.mode === 'fs' ? ' <button class="btn pri" data-act="doUpdate">อัปเดตเลย</button>' : ''}
@@ -2367,6 +2419,17 @@ const ACT = {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ledger-${D.fy}_สำเนา_${todayISO()}.json`; a.click();
   },
   importJson: () => $('#importFile').click(),
+  restoreBk: () => bkModal().catch(err => alert('เปิดรายการสำรองไม่ได้: ' + err.message)),
+  bkClose: () => $('#updModal')?.remove(),
+  bkRestore: async el => {
+    try{
+      const dir = await S.dataDir.getDirectoryHandle('สำรอง'), name = el.dataset.name;
+      const txt = await (await (await dir.getFileHandle(name)).getFile()).text();
+      $('#updModal')?.remove();
+      await replaceFromJson(txt, name);
+    }catch(err){ alert('กู้คืนไม่สำเร็จ: ' + err.message); }
+  },
+  replaceJson: () => { if(S.mode === 'none') return; $('#replaceFile').click(); },
   mergeConflict: async el => {
     const name = el.dataset.name;
     try{
@@ -2422,6 +2485,11 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const el = e.target;
   if(el.id === 'yearSel') return switchYear(el.value);
+  if(el.id === 'replaceFile'){
+    const f = el.files[0]; el.value = ''; if(!f) return;
+    f.text().then(txt => replaceFromJson(txt, f.name)).catch(err => alert('นำเข้าไม่สำเร็จ: ' + err.message));
+    return;
+  }
   if(el.id === 'importFile'){
     const f = el.files[0]; el.value = ''; if(!f) return;
     f.text().then(txt => {
