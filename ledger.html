@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.10">
+<meta name="app-version" content="9.0.11">
 <meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0010"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0011"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -1116,7 +1116,7 @@ function tableHTML(m){
   h += '</tbody></table></div>';
   if(m.sigs) h += `<div class="sigs">${sigLines(m.sigs).map(s => s.text ? `<p class="sigtext">${esc(s.text)}</p>`
     : s.center != null ? `<div class="sigc${s.bold ? ' b' : ''}">${esc(s.center)}</div>`
-    : s.row ? `<div class="sigrow">${s.row.map(x => `<div><div>.......................................................</div><div>${esc(x.name||'')}</div><div>${esc(x.role||'')}</div></div>`).join('')}</div>`
+    : s.row ? `<div class="sigrow">${s.row.map(x => `<div><div>.......................................................</div><div>${x.name ? '(' + esc(x.name) + ')' : '(.......................................)'}</div><div>${esc(x.role||'')}</div></div>`).join('')}</div>`
     : `<div class="sig"><div>ลงชื่อ.......................................................${esc(s.role)}</div><div>(${s.name ? esc(s.name) : '.......................................................'})</div></div>`).join('')}</div>`;
   return h;
 }
@@ -1210,7 +1210,7 @@ function sheetXML(blocks){
       for(const s of sigLines(m.sigs)){
         if(s.text){ put(r, 0, s.text, 9); mergeRow(r); r++; continue; }
         if(s.center != null){ put(r, 0, s.center, s.bold ? 1 : 7); mergeRow(r); r++; continue; }
-        if(s.row){ s.row.forEach((x, i) => { put(r, i, '..................................', 7); put(r+1, i, x.name||'', 7); put(r+2, i, x.role||'', 7); }); r += 3; continue; }
+        if(s.row){ s.row.forEach((x, i) => { put(r, i, '..................................', 7); put(r+1, i, x.name ? `(${x.name})` : '(...............................)', 7); put(r+2, i, x.role||'', 7); }); r += 3; continue; }
         put(r, 0, `ลงชื่อ.......................................................${s.role}`, 7); mergeRow(r); r++;
         put(r, 0, `(${s.name || '.......................................................'})`, 7); mergeRow(r); r++;
       }
@@ -1762,7 +1762,7 @@ const WHT_FUND = 'f_tax';
    F.whtAmt (ไม่บังคับ) = ยอดภาษีที่ฝ่ายการเงินระบุมาเอง ใช้แทนการคำนวณ (กระจายตามสัดส่วนถ้ามีหลายบรรทัด)
    คืน items = ยอดเต็มต่อบรรทัดของ F.items (ลำดับเดียวกัน; บรรทัดว่าง = 0) ที่จะบันทึกเป็นรายการจ่าย */
 function whtOf(F){
-  const rate = parseFloat(String(F.whtRate).replace(',', '.')) || 0, isNet = F.whtMode !== 'gross';
+  const rate = parseFloat(String(F.whtRate).replace(',', '.')) || 0, isNet = F.whtMode !== 'gross';   // ฟอร์มใช้โหมดยอดหลังหักอย่างเดียว ('gross' เหลือไว้ใช้ในโค้ดทดสอบ)
   const base = F.items.map(i => String(i.amount).trim() === '' ? 0 : (parseMoney(i.amount) || 0));
   const sumB = sum(base), mraw = String(F.whtAmt ?? '').trim(), manual = mraw === '' ? null : parseMoney(mraw);
   const last = base.reduce((m, b, i) => b > 0 ? i : m, -1);
@@ -1774,11 +1774,18 @@ function whtOf(F){
 }
 function formFromTxn(t){
   const r = t.kind === 'in' ? rcptParse(t.docNo) : null;
-  return {kind:t.kind, id:t.id, date:beOf(t.date), docNo:t.docNo||'', autoDoc:false, voucherNo:t.voucherNo||'', autoVoucher:false, useVoucher:!!t.voucherNo,
+  const f = {kind:t.kind, id:t.id, date:beOf(t.date), docNo:t.docNo||'', autoDoc:false, voucherNo:t.voucherNo||'', autoVoucher:false, useVoucher:!!t.voucherNo,
     rBook: r ? r.book : '', rNo: r ? (r.to > r.from ? `${r.from}-${r.to}` : String(r.from)) : (t.docNo||''),
     desc:t.desc||'', payer:t.payer||'', vendor:vendorName(t.vendorId), projectId:t.projectId||'', accountId:t.accountId||'cash',
     method:t.method||'transfer', payType:t.payType||'voucher', chequeNo:t.chequeNo||'', items:t.items.length ? t.items.map(i => ({fundId:i.fundId, catId:i.catId||'', amount:plainMoney(i.amount)})) : [{fundId:leafFunds()[0]?.id||'', amount:''}],
-    fromId:t.fromId||'cash', toId:t.toId||banks()[0]?.id||'cash', amount:'', note:t.note||'', wht:!!t.wht, whtRate:t.wht ? String(t.wht.rate) : '1', whtMode: t.wht ? 'gross' : 'net', whtAmt: t.wht?.fixed ? plainMoney(t.wht.amount) : ''};   // แก้ไข: ยอดที่บันทึกคือยอดเต็มแล้ว
+    fromId:t.fromId||'cash', toId:t.toId||banks()[0]?.id||'cash', amount:'', note:t.note||'', wht:!!t.wht, whtRate:t.wht ? String(t.wht.rate) : '1', whtMode:'net', whtAmt: t.wht?.fixed ? plainMoney(t.wht.amount) : ''};
+  if(t.wht && t.items.length){   // แก้ไข: ที่บันทึกไว้คือยอดเต็ม → แสดงในฟอร์มเป็นยอดหลังหักภาษี (ช่องกรอกยอดหลังหักภาษีอย่างเดียว)
+    const gross = t.items.map(i => i.amount), G = sum(gross); let left = t.wht.amount;
+    const tax = gross.map((g, i) => { const v = i === gross.length - 1 ? left : Math.round(t.wht.amount * g / G); left -= v; return v; });
+    f.items.forEach((it, i) => it.amount = plainMoney(gross[i] - tax[i]));
+    if(whtOf(f).items.some((v, i) => v !== gross[i])) f.whtAmt = plainMoney(t.wht.amount);   // ปัดเศษแล้วไม่ตรงเดิม → ล็อกยอดภาษีเดิมไว้
+  }
+  return f;
 }
 
 /* ---------- หน้าจอ ---------- */
@@ -1897,7 +1904,7 @@ const VIEWS = {
         h += `<div class="wht-box no-print" style="margin:8px 0;padding:8px 10px;border:1px dashed var(--line);border-radius:6px">
           <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-f="wht" style="width:auto"${F.wht ? ' checked' : ''}> หักภาษี ณ ที่จ่าย</label>
           ${F.wht ? ` อัตรา <input data-f="whtRate" class="money" style="width:64px" inputmode="decimal" value="${esc(F.whtRate)}"> %
-            · จำนวนเงินที่กรอกด้านบนคือ <select data-f="whtMode" style="width:auto"><option value="net"${F.whtMode !== 'gross' ? ' selected' : ''}>ยอดหลังหักภาษีแล้ว (ที่จ่ายจริง)</option><option value="gross"${F.whtMode === 'gross' ? ' selected' : ''}>ยอดเต็มก่อนหักภาษี</option></select>
+            · <b>จำนวนเงินด้านบนคือยอดหลังหักภาษีแล้ว (ที่จ่ายจริง)</b>
             · ภาษีที่ฝ่ายการเงินระบุ (ถ้ามี) <input data-f="whtAmt" class="money" style="width:90px" inputmode="decimal" placeholder="คำนวณเอง" value="${esc(F.whtAmt)}">
             <div style="margin-top:4px">→ ยอดเต็มก่อนหัก <b>${fmt(w.gross)}</b> · ภาษีที่หัก <b>${fmt(w.tax)}</b> · จ่ายจริง (สุทธิ) <b>${fmt(w.net)}</b> บาท</div>
             <div class="mut">โปรแกรมบันทึกรายการจ่าย “ยอดเต็ม” ${fmt(w.gross)} และสร้างรายการรับ “${esc(taxFund?.name || 'เงินภาษีหัก ณ ที่จ่าย')}” ${fmt(w.tax)} ให้เอง (บัญชีและวันที่เดียวกัน) · ตอนนำส่งสรรพากร ลง “จ่าย” ประเภทเงินภาษี</div>${taxFund ? '' : '<div class="k-out">ไม่พบประเภทเงินภาษีหัก ณ ที่จ่าย (ข้อมูลหลัก > ประเภทเงิน)</div>'}` : ' <span class="mut">ติ๊กเมื่อจ่ายสุทธิหลังหักภาษี — กรอกยอดที่โอนจริงได้เลย โปรแกรมคำนวณภาษีและลงให้ครบทั้งสองรายการ</span>'}</div>`;
