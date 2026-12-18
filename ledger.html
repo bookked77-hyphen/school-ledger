@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.15">
-<meta name="app-date" content="13 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0015"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
-<meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks and exports Excel. Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
+<meta name="app-version" content="9.0.16">
+<meta name="app-date" content="18 ธ.ค. 2569">
+<!-- legacy: <meta name="app-version" content="9.0016"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks, exports Excel and Word reports (district packet, fund-type summary split by subsidy and school revenue). Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
 *{box-sizing:border-box}
@@ -1400,6 +1400,37 @@ function dxFundBal(asOf){
     + dxP(`ผู้อำนวยการ${D.settings.school || 'โรงเรียน'}`, {jc:'center'})
     + dxP('วันที่......................................................................', {jc:'center'});
 }
+/* 4) แบบสรุปประเภทเงิน: ประเภทเงิน | ยอดยกมา | รับ | จ่าย | คงเหลือ  แยกยอดรวมตามหมวด (เงินอุดหนุน / เงินรายได้สถานศึกษา / …) และรวมทั้งสิ้น
+   start–end = ช่วงที่ต้องการ (ยกมา = ยอด ณ ก่อนวัน start)  label = บรรทัดช่วงเวลาใต้หัวเรื่อง */
+function dxFundSum(start, end, label, pb){
+  const b0 = balancesBefore(start), b1 = balancesBefore(nextDayISO(end)), fin = {}, fout = {}, dir = signerOf('ผู้อำนวยการโรงเรียน');
+  for(const t of txnsIn(start, end)) for(const [k, v] of Object.entries(fundDelta(t))){ if(v > 0) fin[k] = (fin[k] || 0) + v; else fout[k] = (fout[k] || 0) - v; }
+  const groups = {}; for(const f of leafFunds()) (groups[f.group || 'อื่น ๆ'] ||= []).push(f);
+  const K = (t, o = {}) => ({t, ...o}), M = (v, o = {}) => K(dxMoney(v), {jc:'right', ...o});
+  const rows = [['ประเภทเงิน','ยอดยกมา','รับ','จ่าย','คงเหลือ'].map(t => K(t, {jc:'center', b:1, shade:1}))], G = [0,0,0,0];
+  for(const [g, fs] of Object.entries(groups)){
+    rows.push([K(g, {b:1, span:5})]);
+    const s = [0,0,0,0];
+    for(const f of fs){
+      const r = [b0.fund[f.id] || 0, fin[f.id] || 0, fout[f.id] || 0, b1.fund[f.id] || 0];
+      r.forEach((v, i) => { s[i] += v; G[i] += v; });
+      rows.push([K((f.parentId && fundName(f.parentId) !== g ? fundName(f.parentId) + ' – ' : '') + f.name, {left:240}), ...r.map(v => M(v))]);
+    }
+    rows.push([K('รวม' + g, {b:1, shade:1}), ...s.map(v => M(v, {b:1, shade:1}))]);
+  }
+  rows.push([K('รวมทั้งสิ้น', {b:1, jc:'center', shade:1}), ...G.map(v => M(v, {b:1, shade:1}))]);
+  return dxHead(D.settings.school || 'โรงเรียน', ['แบบสรุปประเภทเงิน', label], {pb}) + dxP('', {})
+    + dxTbl([2960, 1600, 1600, 1600, 1600], rows) + dxP('', {})
+    + dxP('(ลงชื่อ).....................................................................เจ้าหน้าที่การเงิน', {jc:'center', before:240})
+    + dxP('(ลงชื่อ).....................................................................', {jc:'center', before:360})
+    + dxP(`(${dir || '.....................................................................'})`, {jc:'center'})
+    + dxP(`ผู้อำนวยการ${D.settings.school || 'โรงเรียน'}`, {jc:'center'});
+}
+function exportDocxFundSum(){
+  const R = periodRange(V.period), end = R.end > todayISO() ? todayISO() : R.end;
+  const label = V.period === 'all' ? `ปีงบประมาณ ${D.fy} ณ วันที่ ${dxDate(end)}` : `ประจำเดือน ${R.label.replace(" ", " พ.ศ. ")} ณ วันที่ ${dxDate(end)}`;
+  return saveBlob(buildDocx(dxFundSum(R.start, end, label)), `แบบสรุปประเภทเงิน_ปีงบ${D.fy}${V.period === 'all' ? '' : '_' + R.label}.docx`.replace(/[\\\/:*?"<>|]/g, '-'));
+}
 /* 3) รายงานรับ-จ่ายเงินรายได้สถานศึกษา */
 function dxRevenue(asOf){
   const r = rptRevenue(asOf), K = (t, o = {}) => ({t, ...o}), v = (m, id) => m[id] || 0;
@@ -1441,7 +1472,7 @@ function exportDocxPacket(){
   const [y, m] = V.dailyDate.split('-').map(Number), last = `${y}-${pad(m)}-${pad(new Date(y, m, 0).getDate())}`, asOf = last > todayISO() ? todayISO() : last;
   const ac = reconAccts();
   let body = ac.map((a, i) => dxRecon(a, asOf, i > 0)).join('');
-  body += dxFundBal(asOf) + dxRevenue(asOf);
+  body += dxFundBal(asOf) + dxRevenue(asOf) + dxFundSum(`${y}-${pad(m)}-01`, asOf, `ประจำเดือน ${MONTHS_FULL[m-1]} พ.ศ. ${y+543}`, 1);
   if(!ac.length) body = body.replace('<w:pageBreakBefore/>', '');
   return saveBlob(buildDocx(body), `ชุดส่งเขต_${MONTHS_FULL[m-1]}${y+543}.docx`);
 }
@@ -2070,8 +2101,8 @@ function bannersHTML(){
 function periodSel(){
   return `<div><label>ช่วงเวลา</label><select data-v="period"><option value="all"${V.period === 'all' ? ' selected' : ''}>ทั้งปีงบประมาณ ${D.fy}</option>${FY_MONTHS.map((m, i) => `<option value="${i}"${String(V.period) === String(i) ? ' selected' : ''}>${monthRange(D.fy, i).label}</option>`).join('')}</select></div>`;
 }
-function repView(models, what, extra = ''){
-  return `<div class="toolbar no-print">${periodSel()}${extra}<span class="sp"></span><button class="btn" data-act="xlsx" data-what="${what}">⬇ ส่งออก Excel</button><button class="btn" data-act="print">พิมพ์</button></div>`
+function repView(models, what, extra = '', btns = ''){
+  return `<div class="toolbar no-print">${periodSel()}${extra}<span class="sp"></span>${btns}<button class="btn" data-act="xlsx" data-what="${what}">⬇ ส่งออก Excel</button><button class="btn" data-act="print">พิมพ์</button></div>`
     + models.map(m => `<div class="card${m.pageBreak ? ' pb' : ''}"><h2>${esc(m.title)}</h2>${subHTML(m)}${tableHTML(m)}</div>`).join('');
 }
 /* withParents: ใช้ในหน้าทะเบียน (เลือกดูหัวหมวดรวมทุกหมวดย่อยได้)  ไม่ใส่: ใช้ในฟอร์มบันทึก (เลือกได้เฉพาะหมวดย่อย) */
@@ -2173,7 +2204,7 @@ const VIEWS = {
     const extra = `<div><label>ณ วันที่ (พ.ศ.)</label><input id="dailyIn" value="${esc(beOf(V.dailyDate))}" style="width:140px"></div>
       <div><label>วันที่มีรายการ</label><select data-v="dailyDate"><option value="">— เลือก —</option>${dates.slice().reverse().map(d => `<option value="${d}"${d === V.dailyDate ? ' selected' : ''}>${thDate(d)}</option>`).join('')}</select></div>`;
     const m = dailyModel(V.dailyDate);
-    return `<div class="toolbar no-print">${extra}<span class="sp"></span><button class="btn" data-act="xlsx" data-what="daily">⬇ ส่งออก Excel (วันนี้)</button><button class="btn" data-act="xlsx" data-what="dailymonth" title="หนึ่งชีตต่อวัน ทุกวันรวมวันหยุด">⬇ ส่งออกทั้งเดือน (ทุกวัน)</button><button class="btn" data-act="docx" title="งบเทียบยอดเงินฝากธนาคาร + รายงานประเภทเงินคงเหลือ + รายงานรับ-จ่ายเงินรายได้สถานศึกษา ณ สิ้นเดือนของวันที่เลือก">⬇ ส่งออก Word ชุดส่งเขต</button><button class="btn" data-act="rptMap" title="เลือกว่าประเภทเงิน/หมวดย่อยไหน ไปอยู่หัวข้อไหนของรายงานรับ-จ่ายส่งเขต">⚙ จัดหัวข้อรายงานรับ-จ่าย</button><button class="btn" data-act="print">พิมพ์</button><button class="btn" data-act="editSigners" title="ชื่อกรรมการเก็บรักษาเงิน / ผู้อำนวยการ">✎ แก้ชื่อผู้ลงนาม</button></div>
+    return `<div class="toolbar no-print">${extra}<span class="sp"></span><button class="btn" data-act="xlsx" data-what="daily">⬇ ส่งออก Excel (วันนี้)</button><button class="btn" data-act="xlsx" data-what="dailymonth" title="หนึ่งชีตต่อวัน ทุกวันรวมวันหยุด">⬇ ส่งออกทั้งเดือน (ทุกวัน)</button><button class="btn" data-act="docx" title="งบเทียบยอดเงินฝากธนาคาร + รายงานประเภทเงินคงเหลือ + รายงานรับ-จ่ายเงินรายได้สถานศึกษา + แบบสรุปประเภทเงิน ณ สิ้นเดือนของวันที่เลือก">⬇ ส่งออก Word ชุดส่งเขต</button><button class="btn" data-act="rptMap" title="เลือกว่าประเภทเงิน/หมวดย่อยไหน ไปอยู่หัวข้อไหนของรายงานรับ-จ่ายส่งเขต">⚙ จัดหัวข้อรายงานรับ-จ่าย</button><button class="btn" data-act="print">พิมพ์</button><button class="btn" data-act="editSigners" title="ชื่อกรรมการเก็บรักษาเงิน / ผู้อำนวยการ">✎ แก้ชื่อผู้ลงนาม</button></div>
       ${D.signers.some(s => s.role === 'กรรมการเก็บรักษาเงิน') ? '' : '<div class="banner warn no-print">ยังไม่ได้ตั้งชื่อกรรมการเก็บรักษาเงิน — กด “✎ แก้ชื่อผู้ลงนาม” แล้วเพิ่ม 3 คน (หน้าที่: กรรมการเก็บรักษาเงิน)</div>'}
       ${signerOf('ผู้อำนวยการโรงเรียน') ? '' : `<div class="banner warn no-print" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">ยังไม่ได้ใส่ชื่อผู้อำนวยการ (ใต้ช่องลงชื่อ ผู้อำนวยการ) — ใส่ชื่อ-สกุล:
         <input id="dirName" placeholder="เช่น นายสมชาย ใจดี" style="width:260px"><button class="btn pri" data-act="setDir">บันทึกชื่อ</button></div>`}
@@ -2187,7 +2218,7 @@ const VIEWS = {
   cheque(){ return repView([chequeModel(V.period, true)], 'cheque'); },
   sum(){
     const checks = runChecks();
-    let h = repView(sumModels(V.period), 'sum');
+    let h = repView(sumModels(V.period), 'sum', '', '<button class="btn" data-act="docxSum" title="แบบสรุปประเภทเงิน แยกยอดรวมเงินอุดหนุน / เงินรายได้สถานศึกษา ตามช่วงเวลาที่เลือก">⬇ ส่งออก Word แบบสรุปประเภทเงิน</button>');
     h += `<div class="card"><h2>ตรวจยอดกระทบ</h2><ul class="checks">${checks.map(c => `<li class="${c.lv}">${esc(c.t)}</li>`).join('')}</ul></div>`;
     h += `<div class="card no-print"><h2>กระทบยอดเงินฝากธนาคารกับ statement</h2><p class="mut">กรอกยอดคงเหลือตามสมุดบัญชี/statement ธนาคาร ณ วันที่ใด ๆ โปรแกรมจะหักเช็คที่ยังไม่ขึ้นเงินแล้วเทียบกับยอดตามทะเบียนเงินฝาก</p>
       <table class="rep"><thead><tr><th>บัญชี</th><th>ณ วันที่ (พ.ศ.)</th><th>ยอดตาม statement</th><th></th><th>ยอดตามบัญชี</th><th>เช็คค้างขึ้นเงิน</th><th>ผลต่าง</th></tr></thead><tbody>
@@ -2509,6 +2540,7 @@ const ACT = {
   },
   xlsx: el => exportXlsx(el.dataset.what),
   docx: () => exportDocxPacket(),
+  docxSum: () => exportDocxFundSum(),
   rptMap: () => rptMapModal(),
   rptMapSave: () => {
     const map = {}; document.querySelectorAll('#updModal [data-rm]').forEach(s => { if(s.value) map[s.dataset.rm] = s.value; });
