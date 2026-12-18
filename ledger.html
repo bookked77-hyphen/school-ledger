@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.1.0">
+<meta name="app-version" content="9.1.1">
 <meta name="app-date" content="19 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0100"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0101"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks, exports Excel and Word reports (district packet, fund-type summary split by subsidy and school revenue). Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs, plus a switchable Experience mode with a grouped sidebar, home dashboard, Ctrl+K page search and a phone layout.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -155,6 +155,7 @@ body.ux{--pri:#14365c;--acc:#2563eb;--bg:#f3f5f9;--line:#e3e7ee;--side:#0f2a47;f
 .ux .ux-k{display:flex;align-items:center;gap:8px;min-width:220px;color:var(--mut);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit}
 .ux .ux-k kbd{margin-left:auto;font:12px inherit;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:0 5px}
 .ux .ux-burger{display:none}
+.ux .ux-back{background:#fff;border-color:#94a3b8;font-weight:600}
 .ux main{max-width:1400px;padding:20px 22px}
 .ux .card{border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 4px 14px rgba(15,23,42,.04)}
 .ux h2{font-size:18px}
@@ -214,7 +215,7 @@ body.ux{--pri:#14365c;--acc:#2563eb;--bg:#f3f5f9;--line:#e3e7ee;--side:#0f2a47;f
   .ux .ux-side{position:fixed;left:0;top:0;bottom:0;width:270px;z-index:60;transform:translateX(-100%);transition:transform .2s}
   .ux.side-open .ux-side{transform:none;box-shadow:0 0 0 100vmax rgba(15,23,42,.45)}
   .ux .ux-burger{display:inline-block}
-  .ux .ux-k{min-width:0;flex:1}.ux .ux-k span,.ux .ux-k kbd,.ux .ux-top .hide-m{display:none}
+  .ux .ux-k{min-width:0;flex:1}.ux .ux-top .status{display:none}.ux .ux-k span,.ux .ux-k kbd,.ux .ux-top .hide-m{display:none}
   .ux main{padding:14px 12px 84px}
   .ux .home2,.ux .quick{grid-template-columns:minmax(0,1fr)}
   .ux .ux-bottom{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:30;padding-bottom:env(safe-area-inset-bottom)}
@@ -2212,7 +2213,7 @@ function uxSetMode(on){
   if(on && V.tab === 'entry') V.tab = 'home';
   if(!on && V.tab === 'home') V.tab = 'entry';
   render(); window.scrollTo(0, 0);
-  toast(on ? 'เปิดโหมด Experience แล้ว — กลับแบบเดิมได้ที่ปุ่ม “แบบเดิม” ด้านซ้ายล่าง' : 'กลับมาใช้หน้าตาแบบเดิมแล้ว');
+  toast(on ? 'เปิดโหมด Experience แล้ว — กลับแบบเดิมได้ที่ปุ่ม “↩ แบบเดิม” มุมขวาบน' : 'กลับมาใช้หน้าตาแบบเดิมแล้ว');
 }
 function uxShellHTML(yearSel){
   const nv = ([k, ic, l]) => `<button class="nv${V.tab === k ? ' on' : ''}" data-act="tab" data-tab="${k}"><i>${ic}</i>${l}</button>`;
@@ -2227,7 +2228,7 @@ function uxShellHTML(yearSel){
     <div class="ux-top no-print"><button class="btn sm ux-burger" data-act="uxSide" aria-label="เมนู">☰</button><h1>${esc(uxTitle(V.tab))}</h1>
       <button class="ux-k" data-act="uxPal">🔍 <span>ค้นหาเมนู / ไปหน้า…</span><kbd>Ctrl K</kbd></button><span class="sp"></span>
       <span class="status ${S.statusCls}" id="status">${esc(S.status)}</span><span class="hide-m">${undoBtnsHTML()}</span>
-      <button class="btn sm hide-m" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button></div>
+      <button class="btn sm hide-m" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button><button class="btn sm ux-back" data-act="uxToggle" title="ออกจากโหมด Experience กลับไปใช้หน้าตาแบบเดิม">↩ แบบเดิม</button></div>
     <main>${bannersHTML()}${V.tab === 'home' ? uxHome() : VIEWS[V.tab]()}</main>${CREDIT}</div></div>
     <nav class="ux-bottom no-print">${bot.map(([k, ic, l]) => `<button data-act="tab" data-tab="${k}" class="${V.tab === k ? 'on' : ''}"><i>${ic}</i>${l}</button>`).join('')}</nav>`;
 }
