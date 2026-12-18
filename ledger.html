@@ -156,6 +156,9 @@ body.ux{--pri:#14365c;--acc:#2563eb;--bg:#f3f5f9;--line:#e3e7ee;--side:#0f2a47;f
 .ux .ux-k kbd{margin-left:auto;font:12px inherit;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:0 5px}
 .ux .ux-burger{display:none}
 .ux .ux-back{background:#fff;border-color:#94a3b8;font-weight:600}
+body:not(.ux) header:has(.ux-enter){position:relative;padding-right:250px}
+header .btn.ux-enter{background:#fff;color:var(--pri);border-color:#fff;font-weight:600;position:absolute;top:10px;right:18px}
+@media(max-width:600px){body:not(.ux) header:has(.ux-enter){padding-right:18px;padding-top:50px}header .btn.ux-enter{top:10px;right:12px}}
 .ux main{max-width:1400px;padding:20px 22px}
 .ux .card{border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 4px 14px rgba(15,23,42,.04)}
 .ux h2{font-size:18px}
@@ -2191,7 +2194,7 @@ function shellHTML(){
   if(UX) return uxShellHTML(yearSel);
   return `<header><h1>ทะเบียนคุมเงิน</h1><span class="school">${esc(D.settings.school || '(ยังไม่ได้ตั้งชื่อโรงเรียน — ตั้งที่ ไฟล์ / ตั้งค่า)')}</span><span class="sp"></span>
     <span>ปีงบประมาณ ${yearSel}</span><span class="status ${S.statusCls}" id="status">${esc(S.status)}</span>
-    <span class="mach">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span><button class="btn sm" data-act="uxToggle" title="ลองหน้าตาใหม่: เมนูด้านข้าง หน้าแรกสรุปยอด ค้นหาเมนู Ctrl+K ใช้บนมือถือได้ — ข้อมูลเหมือนเดิม กดออกกลับมาหน้าตานี้ได้ตลอด">✨ ลองหน้าตาใหม่ (Experience)</button>${undoBtnsHTML()}<button class="btn sm" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button><button class="btn sm" data-act="fbOpen" title="แจ้งปัญหา ขอปรับปรุง หรือข้อแนะนำ ถึงผู้พัฒนา (แนบรูปได้)">💬 แจ้งปัญหา / ข้อเสนอแนะ</button></header>
+    <span class="mach">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span>${undoBtnsHTML()}<button class="btn sm" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button><button class="btn sm" data-act="fbOpen" title="แจ้งปัญหา ขอปรับปรุง หรือข้อแนะนำ ถึงผู้พัฒนา (แนบรูปได้)">💬 แจ้งปัญหา / ข้อเสนอแนะ</button><button class="btn sm ux-enter" data-act="uxToggle" title="ลองหน้าตาใหม่: เมนูด้านข้าง หน้าแรกสรุปยอด ค้นหาเมนู Ctrl+K ใช้บนมือถือได้ — ข้อมูลเหมือนเดิม กดออกกลับมาหน้าตานี้ได้ตลอด">✨ ลองหน้าตาใหม่ (Experience)</button></header>
   <nav>${TABS.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${V.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
   <main>${bannersHTML()}${VIEWS[V.tab]()}</main>${CREDIT}`;
 }
@@ -2222,8 +2225,7 @@ function uxShellHTML(yearSel){
       <div class="ux-brand"><b>ทะเบียนคุมเงิน</b><span>${esc(D.settings.school || 'ยังไม่ได้ตั้งชื่อโรงเรียน')}</span><span>ปีงบประมาณ ${yearSel}</span></div>
       ${UX_NAV.map(([g, items]) => `<div class="ux-grp">${g}</div>${items.map(nv).join('')}`).join('')}
       <div class="ux-foot"><span class="mut" style="color:#9fb3c8">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span>
-        <button class="btn sm" data-act="fbOpen">💬 แจ้งปัญหา / ข้อเสนอแนะ</button>
-        <button class="btn sm" data-act="uxToggle" title="ออกจากโหมด Experience กลับไปใช้หน้าตาปกติที่มีแถบเมนูด้านบน — ข้อมูลไม่หาย">↩ ออกจาก Experience (กลับหน้าตาปกติ)</button></div>
+        <button class="btn sm" data-act="fbOpen">💬 แจ้งปัญหา / ข้อเสนอแนะ</button></div>
     </aside><div>
     <div class="ux-top no-print"><button class="btn sm ux-burger" data-act="uxSide" aria-label="เมนู">☰</button><h1>${esc(uxTitle(V.tab))}</h1>
       <button class="ux-k" data-act="uxPal">🔍 <span>ค้นหาเมนู…</span><kbd>Ctrl K</kbd></button><span class="sp"></span>
