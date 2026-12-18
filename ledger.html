@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.0.16">
-<meta name="app-date" content="18 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0016"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
-<meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks, exports Excel and Word reports (district packet, fund-type summary split by subsidy and school revenue). Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs.">
+<meta name="app-version" content="9.1.0">
+<meta name="app-date" content="19 ธ.ค. 2569">
+<!-- legacy: <meta name="app-version" content="9.0100"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks, exports Excel and Word reports (district packet, fund-type summary split by subsidy and school revenue). Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs, plus a switchable Experience mode with a grouped sidebar, home dashboard, Ctrl+K page search and a phone layout.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
 *{box-sizing:border-box}
@@ -126,7 +126,110 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .sig{text-align:center;min-width:300px;padding:6px 0}
 .sigtext{flex-basis:100%;margin:8px 0 0}
 .credit{text-align:center;color:var(--mut);font-size:12px;padding:6px 18px 18px}
+/* ===== Experience UI (body.ux) — สลับกลับแบบเดิมได้ที่ปุ่ม "แบบเดิม" ===== */
+body.ux{--pri:#14365c;--acc:#2563eb;--bg:#f3f5f9;--line:#e3e7ee;--side:#0f2a47;font-size:15.5px}
+.ux .ux-app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+.ux .ux-app>div{min-width:0}
+.ux .entry>*,.ux .home2>*{min-width:0}
+@media(max-width:1050px){.ux .entry{grid-template-columns:minmax(0,1fr)}}
+.ux table.rep td.text{min-width:110px!important}
+@media(max-width:1280px){.ux .ux-app{grid-template-columns:215px minmax(0,1fr)}}
+.ux .ux-side{background:var(--side);color:#dbe6f3;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;padding:16px 12px}
+.ux .ux-brand{padding:4px 10px 14px;border-bottom:1px solid rgba(255,255,255,.1);margin-bottom:10px}
+.ux .ux-brand>b{display:block;font-size:19px;color:#fff}.ux .ux-brand b{color:#fff}
+.ux .ux-brand span{font-size:13px;opacity:.75;display:block;line-height:1.35;margin-top:2px}
+.ux .ux-brand select{background:rgba(255,255,255,.12);color:#fff;border:0;width:auto;padding:1px 6px;font-weight:600}
+.ux .ux-brand select option{color:#111}
+.ux .ux-grp{font-size:12px;letter-spacing:.02em;opacity:.55;margin:12px 10px 4px}
+.ux .ux-side button.nv{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer}
+.ux .ux-side button.nv:hover{background:rgba(255,255,255,.08);color:#fff}
+.ux .ux-side button.nv.on{background:#fff;color:var(--pri);font-weight:600}
+.ux .nv i{font-style:normal;width:20px;text-align:center;opacity:.9}
+.ux .ux-side .ux-foot{margin-top:auto;padding-top:12px;display:grid;gap:6px}
+.ux .ux-side .ux-foot .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff;text-align:left}
+.ux .ux-top{position:sticky;top:0;z-index:20;background:rgba(243,245,249,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 22px;flex-wrap:wrap}
+.ux .ux-top h1{font-size:20px;margin:0;color:var(--pri);font-weight:700}
+.ux .ux-top .status{background:#e2e8f0;color:#334155}
+.ux .ux-top .status.ok{background:#dcfce7;color:#14532d}.ux .ux-top .status.err{background:#fee2e2;color:#7f1d1d}.ux .ux-top .status.busy{background:#fef3c7;color:#78350f}
+.ux .ux-top .btn{border-radius:8px}
+.ux .ux-k{display:flex;align-items:center;gap:8px;min-width:220px;color:var(--mut);background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit}
+.ux .ux-k kbd{margin-left:auto;font:12px inherit;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:0 5px}
+.ux .ux-burger{display:none}
+.ux main{max-width:1400px;padding:20px 22px}
+.ux .card{border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 4px 14px rgba(15,23,42,.04)}
+.ux h2{font-size:18px}
+.ux .btn{border-radius:8px;transition:background .15s}
+.ux .btn.pri{box-shadow:0 2px 6px rgba(37,99,235,.3)}
+.ux input,.ux select,.ux textarea{border-radius:8px;border-color:#cfd6e0;padding:8px 10px}
+.ux .seg{border-radius:10px;background:#eef2f7;border:0;padding:3px;gap:3px}
+.ux .seg button{border-radius:8px;background:transparent}.ux .seg button+button{border-left:0}
+.ux .seg button.on{background:#fff;color:var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ux .seg button[data-k=in].on{color:var(--in)}.ux .seg button[data-k=out].on{color:var(--out)}.ux .seg button[data-k=xfer].on{color:#1d4ed8}
+.ux .tbl-wrap{border-radius:10px}.ux .tbl-wrap:has(th.sortable){max-height:calc(100vh - 230px)}
+.ux table.rep th{background:#eef2f8;position:sticky;top:0;z-index:1;border-color:#e3e7ee}
+.ux table.rep td{border-color:#edf0f4}
+.ux table.rep tbody tr:hover td{background:#f5f9ff}
+.ux td.act .btn{padding:2px 8px;font-size:13px;opacity:.5}
+.ux tr:hover td.act .btn,.ux td.act .btn:focus{opacity:1}
+.ux .tp{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;font-weight:600}
+.ux .tp.in{background:#dcfce7;color:#166534}.ux .tp.out{background:#ffedd5;color:#9a3412}.ux .tp.xfer{background:#dbeafe;color:#1e40af}
+.ux td.m-in{color:var(--in)}.ux td.m-out{color:var(--out)}
+.ux .bal{padding:7px 0;border-bottom:1px solid #f1f3f6}
+.ux .ux-total{background:linear-gradient(135deg,#14365c,#1f5a94);color:#fff;border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.ux .ux-total span{font-size:13px;opacity:.8}.ux .ux-total b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.ux details.ux-more summary{cursor:pointer;color:var(--acc);font-size:14px;padding:6px 0}
+/* หน้าแรก */
+.ux .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px}
+.ux .kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.ux .kpi span{font-size:13px;color:var(--mut)}.ux .kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap}
+.ux .kpi.hero{background:linear-gradient(135deg,#14365c,#1f5a94);color:#fff;border:0}.ux .kpi.hero span{color:#cfe0f5}
+.ux .kpi small{font-size:12px;color:var(--mut)}
+.ux .quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ux .quick button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:14px;padding:14px;cursor:pointer;text-align:left;display:flex;gap:12px;align-items:center}
+.ux .quick button:hover{border-color:var(--acc);box-shadow:0 4px 14px rgba(37,99,235,.12)}
+.ux .quick i{font-style:normal;font-size:20px;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none}
+.ux .quick b{display:block}.ux .quick small{color:var(--mut)}
+.ux .q-in i{background:#dcfce7;color:#166534}.ux .q-out i{background:#ffedd5;color:#9a3412}.ux .q-xfer i{background:#dbeafe;color:#1e40af}
+.ux .home2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+.ux .gbar{margin:10px 0}
+.ux .gbar .row{display:flex;justify-content:space-between;gap:10px;font-size:14.5px}
+.ux .gbar .tr{height:8px;background:#eef2f7;border-radius:6px;overflow:hidden;margin-top:4px}
+.ux .gbar .tr div{height:100%;background:var(--acc);border-radius:6px}
+.ux .chk{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.ux .chk span{padding:4px 12px;border-radius:999px;font-size:13.5px;font-weight:600}
+.ux .chk .ok{background:#dcfce7;color:#14532d}.ux .chk .warn{background:#fef3c7;color:#78350f}.ux .chk .err{background:#fee2e2;color:#7f1d1d}
+.ux .rc{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f1f3f6;font-size:14.5px;cursor:pointer}
+.ux .rc:hover{background:#f8fafc}
+.ux .rc .d{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ux .rc .dt{color:var(--mut);font-size:13px;white-space:nowrap}
+/* ค้นหาเมนู Ctrl+K */
+#uxPal{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:70;display:flex;justify-content:center;align-items:flex-start;padding:12vh 12px}
+#uxPal .box{background:#fff;width:min(560px,100%);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+#uxPal input{border:0;border-bottom:1px solid #e5e7eb;border-radius:0;padding:14px 16px;font-size:17px;outline:0}
+#uxPal .it{padding:9px 16px;cursor:pointer;display:flex;gap:10px}#uxPal .it.on{background:#eff6ff;color:#1d4ed8}
+#uxPal .it small{margin-left:auto;color:#94a3b8}
+.ux .ux-bottom{display:none}
+@media(max-width:900px){
+  .ux .ux-app{grid-template-columns:1fr}
+  .ux .ux-side{position:fixed;left:0;top:0;bottom:0;width:270px;z-index:60;transform:translateX(-100%);transition:transform .2s}
+  .ux.side-open .ux-side{transform:none;box-shadow:0 0 0 100vmax rgba(15,23,42,.45)}
+  .ux .ux-burger{display:inline-block}
+  .ux .ux-k{min-width:0;flex:1}.ux .ux-k span,.ux .ux-k kbd,.ux .ux-top .hide-m{display:none}
+  .ux main{padding:14px 12px 84px}
+  .ux .home2,.ux .quick{grid-template-columns:minmax(0,1fr)}
+  .ux .ux-bottom{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+  .ux .ux-bottom button{border:0;background:none;font:inherit;font-size:12.5px;padding:8px 2px 9px;color:var(--mut);display:grid;gap:2px;justify-items:center}
+  .ux .ux-bottom button i{font-style:normal;font-size:19px}.ux .ux-bottom button.on{color:var(--acc);font-weight:600}
+}
+@media(max-width:640px){
+  .ux .g2,.ux .g3,.ux .g4{grid-template-columns:1fr}.ux .span2,.ux .span3{grid-column:auto}
+  .ux .seg{display:flex}.ux .seg button{flex:1;padding:8px 6px}
+  .ux .toolbar>div{min-width:0;flex:1 1 100%}
+  .ux .ux-top{padding:8px 12px}.ux .ux-top h1{font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){.ux .ux-side{transition:none}}
 @media print{
+  .ux-side,.ux-top,.ux-bottom,#uxPal{display:none!important}.ux .ux-app{display:block}.ux .tbl-wrap{max-height:none}
   .card.pb{break-after:page}
   header,nav,.toolbar,.no-print,#toast,.banner,.credit{display:none!important}
   body{background:#fff;font-family:"TH Sarabun New","Sarabun",sans-serif;font-size:14pt}
@@ -2054,6 +2157,7 @@ function render(){
     try{ pos = ae.selectionStart; }catch{}
   }
   $('#app').innerHTML = S.mode === 'none' ? welcomeHTML() : shellHTML();
+  if(S.mode !== 'none') uxEnhance();
   if(sel){ const el = document.querySelector(sel); if(el){ el.focus(); try{ if(pos != null) el.setSelectionRange(pos, pos); }catch{} } }
 }
 /* เลขรุ่นอยู่ที่ <meta name="app-version"> (ตัวอัปเดต .bat อ่านค่านี้เพื่อเทียบรุ่น) */
@@ -2083,12 +2187,119 @@ function undoBtnsHTML(){
 function shellHTML(){
   const yearSel = S.mode === 'fs' && S.years.length > 1
     ? `<select id="yearSel">${S.years.map(y => `<option${y === D.fy ? ' selected' : ''}>${y}</option>`).join('')}</select>` : `<b>${D.fy}</b>`;
+  if(UX) return uxShellHTML(yearSel);
   return `<header><h1>ทะเบียนคุมเงิน</h1><span class="school">${esc(D.settings.school || '(ยังไม่ได้ตั้งชื่อโรงเรียน — ตั้งที่ ไฟล์ / ตั้งค่า)')}</span><span class="sp"></span>
     <span>ปีงบประมาณ ${yearSel}</span><span class="status ${S.statusCls}" id="status">${esc(S.status)}</span>
-    <span class="mach">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span>${undoBtnsHTML()}<button class="btn sm" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button><button class="btn sm" data-act="fbOpen" title="แจ้งปัญหา ขอปรับปรุง หรือข้อแนะนำ ถึงผู้พัฒนา (แนบรูปได้)">💬 แจ้งปัญหา / ข้อเสนอแนะ</button></header>
+    <span class="mach">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span><button class="btn sm" data-act="uxToggle" title="ลองหน้าตาแบบใหม่ เมนูด้านข้าง หน้าแรกสรุปยอด ค้นหาเมนู Ctrl+K — กดกลับแบบเดิมได้ตลอด">✨ โหมด Experience</button>${undoBtnsHTML()}<button class="btn sm" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button><button class="btn sm" data-act="fbOpen" title="แจ้งปัญหา ขอปรับปรุง หรือข้อแนะนำ ถึงผู้พัฒนา (แนบรูปได้)">💬 แจ้งปัญหา / ข้อเสนอแนะ</button></header>
   <nav>${TABS.map(([k, l]) => `<button data-act="tab" data-tab="${k}" class="${V.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
   <main>${bannersHTML()}${VIEWS[V.tab]()}</main>${CREDIT}`;
 }
+/* ===== Experience UI ===== */
+const LS_UX = 'school-ledger-ux';
+let UX = false; try{ UX = localStorage.getItem(LS_UX) === 'exp'; }catch{}
+document.body.classList.toggle('ux', UX);
+if(UX) V.tab = 'home';
+const UX_NAV = [
+  ['งานประจำวัน', [['home','⌂','หน้าแรก'],['entry','✎','บันทึกรายการ'],['list','☰','รายการทั้งหมด']]],
+  ['ทะเบียน', [['cash','₿','สมุดเงินสด'],['fund','▤','ทะเบียนคุมแยกประเภท'],['bank','🏦','เงินฝาก / เงินสด'],['cheque','✉','ทะเบียนคุมเช็ค'],['loan','⇄','ทะเบียนเงินยืม']]],
+  ['รายงาน', [['daily','📄','คงเหลือประจำวัน'],['sum','✓','สรุป / ตรวจยอด']]],
+  ['ระบบ', [['history','↺','ประวัติ / ถังขยะ'],['master','⚙','ข้อมูลหลัก'],['file','📁','ไฟล์ / ตั้งค่า']]],
+];
+const uxTitle = k => (UX_NAV.flatMap(g => g[1]).find(x => x[0] === k) || [])[2] || '';
+function uxSetMode(on){
+  UX = on; try{ localStorage.setItem(LS_UX, on ? 'exp' : 'classic'); }catch{}
+  document.body.classList.toggle('ux', on); document.body.classList.remove('side-open');
+  if(on && V.tab === 'entry') V.tab = 'home';
+  if(!on && V.tab === 'home') V.tab = 'entry';
+  render(); window.scrollTo(0, 0);
+  toast(on ? 'เปิดโหมด Experience แล้ว — กลับแบบเดิมได้ที่ปุ่ม “แบบเดิม” ด้านซ้ายล่าง' : 'กลับมาใช้หน้าตาแบบเดิมแล้ว');
+}
+function uxShellHTML(yearSel){
+  const nv = ([k, ic, l]) => `<button class="nv${V.tab === k ? ' on' : ''}" data-act="tab" data-tab="${k}"><i>${ic}</i>${l}</button>`;
+  const bot = [['home','⌂','หน้าแรก'],['entry','✎','บันทึก'],['list','☰','รายการ'],['sum','✓','สรุป']];
+  return `<div class="ux-app"><aside class="ux-side">
+      <div class="ux-brand"><b>ทะเบียนคุมเงิน</b><span>${esc(D.settings.school || 'ยังไม่ได้ตั้งชื่อโรงเรียน')}</span><span>ปีงบประมาณ ${yearSel}</span></div>
+      ${UX_NAV.map(([g, items]) => `<div class="ux-grp">${g}</div>${items.map(nv).join('')}`).join('')}
+      <div class="ux-foot"><span class="mut" style="color:#9fb3c8">เครื่อง: ${esc(S.machine || 'ไม่ระบุ')}</span>
+        <button class="btn sm" data-act="fbOpen">💬 แจ้งปัญหา / ข้อเสนอแนะ</button>
+        <button class="btn sm" data-act="uxToggle" title="กลับไปใช้หน้าตาแบบเดิม">↩ แบบเดิม</button></div>
+    </aside><div>
+    <div class="ux-top no-print"><button class="btn sm ux-burger" data-act="uxSide" aria-label="เมนู">☰</button><h1>${esc(uxTitle(V.tab))}</h1>
+      <button class="ux-k" data-act="uxPal">🔍 <span>ค้นหาเมนู / ไปหน้า…</span><kbd>Ctrl K</kbd></button><span class="sp"></span>
+      <span class="status ${S.statusCls}" id="status">${esc(S.status)}</span><span class="hide-m">${undoBtnsHTML()}</span>
+      <button class="btn sm hide-m" data-act="xlsx" data-what="all">⬇ Excel ทุกทะเบียน</button></div>
+    <main>${bannersHTML()}${V.tab === 'home' ? uxHome() : VIEWS[V.tab]()}</main>${CREDIT}</div></div>
+    <nav class="ux-bottom no-print">${bot.map(([k, ic, l]) => `<button data-act="tab" data-tab="${k}" class="${V.tab === k ? 'on' : ''}"><i>${ic}</i>${l}</button>`).join('')}</nav>`;
+}
+function uxHome(){
+  const end = balancesBefore('9999-12-31'), all = accts(), cash = all.filter(a => a.kind === 'cash'), bk = banks();
+  const tot = sum(all.map(a => end.acct[a.id] || 0)), cashT = sum(cash.map(a => end.acct[a.id] || 0)), bankT = sum(bk.map(a => end.acct[a.id] || 0));
+  const t0 = todayISO(), m0 = t0.slice(0, 8) + '01', mt = txnsIn(m0, t0).filter(t => !whtFolded(t));
+  const mIn = sum(mt.filter(t => t.kind === 'in').map(txnTotal)), mOut = sum(mt.filter(t => t.kind === 'out').map(netTotal));
+  const groups = {}; for(const f of leafFunds()) groups[f.group || 'อื่น ๆ'] = (groups[f.group || 'อื่น ๆ'] || 0) + (end.fund[f.id] || 0);
+  const gmax = Math.max(1, ...Object.values(groups).map(Math.abs));
+  const ch = runChecks(), cnt = lv => ch.filter(c => c.lv === lv).length;
+  const K = {in:['รับ','in'], out:['จ่าย','out'], xfer:['โอน','xfer']};
+  const rec = D.txns.slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 8);
+  const [, mo] = t0.split('-').map(Number);
+  return `<div class="kpis">
+      <div class="kpi hero"><span>เงินคงเหลือทั้งหมด</span><b>${fmt(tot)}</b></div>
+      <div class="kpi"><span>เงินสด</span><b>${fmt(cashT)}</b></div>
+      <div class="kpi"><span>เงินฝากธนาคาร (${bk.length} บัญชี)</span><b>${fmt(bankT)}</b></div>
+      <div class="kpi"><span>รับ / จ่าย เดือน${MONTHS_FULL[mo-1]}</span><b><span class="k-in" style="font-size:inherit">${fmt(mIn) || '0.00'}</span></b><small>จ่าย <b class="k-out" style="display:inline;font-size:13px">${fmt(mOut) || '0.00'}</b> · ${mt.length} รายการ</small></div>
+    </div>
+    <div class="quick no-print">
+      <button class="q-in" data-act="uxNew" data-k="in"><i>＋</i><span><b>รับเงิน</b><small>ออกใบเสร็จ ลงทะเบียนอัตโนมัติ</small></span></button>
+      <button class="q-out" data-act="uxNew" data-k="out"><i>－</i><span><b>จ่ายเงิน</b><small>ฎีกา เช็ค หักภาษี ณ ที่จ่าย</small></span></button>
+      <button class="q-xfer" data-act="uxNew" data-k="xfer"><i>⇄</i><span><b>ฝาก / ถอน / โอน</b><small>ระหว่างเงินสดกับธนาคาร</small></span></button>
+    </div>
+    <div class="home2"><div class="card"><h2>บันทึกล่าสุด</h2>${rec.length ? rec.map(t => `<div class="rc" data-act="editTxn" data-id="${t.id}"><span class="tp ${K[t.kind][1]}">${K[t.kind][0]}</span><span class="d">${esc(t.desc || '')}</span><span class="dt">${thDate(t.date)}</span><b class="money ${t.kind === 'in' ? 'k-in' : t.kind === 'out' ? 'k-out' : ''}">${fmt(t.kind === 'out' ? netTotal(t) : txnTotal(t))}</b></div>`).join('') : '<p class="mut">ยังไม่มีรายการ เริ่มจากปุ่มรับเงิน/จ่ายเงินด้านบน</p>'}
+        <p style="margin-top:10px"><button class="btn sm" data-act="tab" data-tab="list">ดูรายการทั้งหมด →</button></p></div>
+      <div><div class="card"><h2>ตรวจยอดกระทบ</h2><div class="chk">${cnt('err') ? `<span class="err">✗ ผิดพลาด ${cnt('err')}</span>` : ''}${cnt('warn') ? `<span class="warn">! ควรตรวจ ${cnt('warn')}</span>` : ''}<span class="ok">✓ ผ่าน ${cnt('ok')}</span></div>
+          ${ch.filter(c => c.lv !== 'ok').slice(0, 3).map(c => { const t = c.t.split('\n')[0]; return `<p class="mut" title="${esc(c.t)}">• ${esc(t.length > 110 ? t.slice(0, 110) + '…' : t)}</p>`; }).join('')}
+          <button class="btn sm" data-act="tab" data-tab="sum">ดูรายละเอียด / สรุปยอด →</button></div>
+        <div class="card"><h2>คงเหลือแยกหมวดเงิน</h2>${Object.entries(groups).map(([g, v]) => `<div class="gbar"><div class="row"><span>${esc(g)}</span><b class="money${v < 0 ? ' k-out' : ''}">${fmt(v)}</b></div><div class="tr"><div style="width:${Math.max(0, v) / gmax * 100}%"></div></div></div>`).join('')}</div></div></div>`;
+};
+/* ตกแต่งหลัง render: ป้ายประเภท รับ/จ่าย และสีคอลัมน์จำนวนเงิน */
+function uxEnhance(){
+  if(!UX) return;
+  for(const tb of document.querySelectorAll('table.rep')){
+    const hs = [...(tb.tHead?.rows[0]?.cells || [])].map(c => c.textContent.replace(/[▲▼].*$/, '').trim());
+    const iIn = hs.indexOf('รับ'), iOut = hs.indexOf('จ่าย'), iK = hs.indexOf('ประเภท');
+    if(iIn < 0 && iK < 0) continue;
+    for(const tr of tb.tBodies[0]?.rows || []){
+      if(tr.className) continue;
+      const c = tr.cells;
+      const nz = x => x?.classList.contains('money') && x.textContent.trim() && x.textContent.trim() !== '0.00';
+      if(nz(c[iIn])) c[iIn].classList.add('m-in');
+      if(nz(c[iOut])) c[iOut].classList.add('m-out');
+      const k = c[iK]; if(k && !k.firstElementChild){ const t = k.textContent.trim(), cl = t.startsWith('รับ') ? 'in' : t.startsWith('จ่าย') ? 'out' : t.includes('โอน') ? 'xfer' : ''; if(cl) k.innerHTML = `<span class="tp ${cl}">${esc(t)}</span>`; }
+    }
+  }
+}
+function uxPal(){
+  if($('#uxPal')) return;
+  const items = [...UX_NAV.flatMap(([g, xs]) => xs.map(([k, ic, l]) => ({l, ic, g, run:() => ACT.tab({dataset:{tab:k}})}))),
+    {l:'รับเงิน (บันทึกใหม่)', ic:'＋', g:'คำสั่ง', run:() => ACT.uxNew({dataset:{k:'in'}})},
+    {l:'จ่ายเงิน (บันทึกใหม่)', ic:'－', g:'คำสั่ง', run:() => ACT.uxNew({dataset:{k:'out'}})},
+    {l:'ฝาก / ถอน / โอน', ic:'⇄', g:'คำสั่ง', run:() => ACT.uxNew({dataset:{k:'xfer'}})},
+    {l:'ส่งออก Excel ทุกทะเบียน', ic:'⬇', g:'คำสั่ง', run:() => exportXlsx('all')},
+    {l:'กลับไปใช้หน้าตาแบบเดิม', ic:'↩', g:'คำสั่ง', run:() => uxSetMode(false)}];
+  const m = document.createElement('div'); m.id = 'uxPal';
+  m.innerHTML = `<div class="box"><input placeholder="พิมพ์ชื่อหน้า หรือคำสั่ง เช่น เช็ค, สรุป, จ่าย" aria-label="ค้นหาเมนู"><div class="lst"></div></div>`;
+  document.body.appendChild(m);
+  const inp = m.querySelector('input'), lst = m.querySelector('.lst'); let sel = 0, cur = items;
+  const close = () => m.remove();
+  const draw = () => { const q = inp.value.trim().toLowerCase(); cur = items.filter(x => !q || (x.l + x.g).toLowerCase().includes(q)); sel = Math.min(sel, Math.max(0, cur.length - 1));
+    lst.innerHTML = cur.map((x, i) => `<div class="it${i === sel ? ' on' : ''}" data-i="${i}"><span>${x.ic}</span>${esc(x.l)}<small>${esc(x.g)}</small></div>`).join('') || '<div class="it mut">ไม่พบ</div>'; };
+  const go = i => { const x = cur[i]; close(); if(x) x.run(); };
+  inp.addEventListener('input', () => { sel = 0; draw(); });
+  inp.addEventListener('keydown', e => { if(e.key === 'ArrowDown'){ sel = Math.min(sel + 1, cur.length - 1); draw(); e.preventDefault(); } else if(e.key === 'ArrowUp'){ sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); } else if(e.key === 'Enter') go(sel); else if(e.key === 'Escape') close(); });
+  m.addEventListener('click', e => { if(e.target === m) return close(); const it = e.target.closest('.it[data-i]'); if(it) go(+it.dataset.i); });
+  draw(); inp.focus();
+}
+document.addEventListener('click', e => { if(document.body.classList.contains('side-open') && !e.target.closest('.ux-side,.ux-burger')) document.body.classList.remove('side-open'); });
+document.addEventListener('keydown', e => { if(UX && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.mode !== 'none'){ e.preventDefault(); uxPal(); } });
 function bannersHTML(){
   let h = '';
   h += `<div id="updBanner">${updBannerHTML()}</div>`;
@@ -2176,9 +2387,11 @@ const VIEWS = {
       </div>`;
     // แผงขวา
     const end = balancesBefore('9999-12-31');
-    h += `<div><div class="card"><h2>ยอดคงเหลือขณะนี้</h2>${accts().map(a => `<div class="bal"><span>${esc(a.name)}</span><b class="${end.acct[a.id] < 0 ? 'k-out' : ''}">${fmt(end.acct[a.id]||0)}</b></div>`).join('')}
-      <div class="bal"><span><b>รวม</b></span><b>${fmt(sum(Object.values(end.acct)))}</b></div></div>
-      <div class="card recent"><h2>บันทึกล่าสุด</h2>${D.txns.slice().sort((a, b) => (b.updatedAt||0) - (a.updatedAt||0)).slice(0, 8).map(t =>
+    const balRows = accts().map(a => `<div class="bal"><span>${esc(a.name)}</span><b class="${end.acct[a.id] < 0 ? 'k-out' : ''}">${fmt(end.acct[a.id]||0)}</b></div>`).join('');
+    h += UX ? `<div><div class="card"><div class="ux-total"><span>ยอดคงเหลือขณะนี้ (รวมทุกบัญชี)</span><b>${fmt(sum(Object.values(end.acct))) || '0.00'}</b></div><details class="ux-more"><summary>ดูแยกตามบัญชี (${accts().length})</summary>${balRows}</details></div>`
+      : `<div><div class="card"><h2>ยอดคงเหลือขณะนี้</h2>${balRows}
+      <div class="bal"><span><b>รวม</b></span><b>${fmt(sum(Object.values(end.acct)))}</b></div></div>`;
+    h += `<div class="card recent"><h2>บันทึกล่าสุด</h2>${D.txns.slice().sort((a, b) => (b.updatedAt||0) - (a.updatedAt||0)).slice(0, 8).map(t =>
         `<div><span class="k-${t.kind}">${t.kind === 'in' ? 'รับ' : t.kind === 'out' ? 'จ่าย' : 'โอน'}</span><span class="d" title="${esc(t.desc)}">${esc(t.docNo || thDate(t.date))} ${esc(t.desc)}</span><span class="money">${fmt(txnTotal(t))}</span><button class="btn sm" data-act="editTxn" data-id="${t.id}">แก้</button></div>`).join('') || '<p class="mut">ยังไม่มีรายการ</p>'}</div></div></div>`;
     return h;
   },
@@ -2492,7 +2705,11 @@ function saveTxn(){
 }
 
 const ACT = {
-  tab: el => { V.tab = el.dataset.tab; render(); window.scrollTo(0, 0); },
+  tab: el => { V.tab = el.dataset.tab; document.body.classList.remove('side-open'); render(); window.scrollTo(0, 0); },
+  uxToggle: () => uxSetMode(!UX),
+  uxSide: () => document.body.classList.toggle('side-open'),
+  uxPal: () => uxPal(),
+  uxNew: el => { if(!V.F || !V.F.id) V.F = newForm(el.dataset.k, V.F ? {date:V.F.date} : undefined); else V.F = newForm(el.dataset.k); V.tab = 'entry'; render(); window.scrollTo(0, 0); document.querySelector('[data-f=desc]')?.focus(); },
   undo: () => doUndo(),
   redo: () => doRedo(),
   hfilter: el => { V.hfilter = el.dataset.k; render(); },
