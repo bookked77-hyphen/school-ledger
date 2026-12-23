@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.2.0">
+<meta name="app-version" content="9.3.0">
 <meta name="app-date" content="23 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0200"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<!-- legacy: <meta name="app-version" content="9.0300"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks, exports Excel and Word reports (district packet, fund-type summary split by subsidy and school revenue). Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs, plus a switchable Experience mode with a grouped sidebar, home dashboard, Ctrl+K page search and a phone layout.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -2212,8 +2212,8 @@ function undoBtnsHTML(){
   return `<button class="btn sm" data-act="undo"${iu ? '' : ' disabled'} title="${iu ? 'เลิกทำ: ' + esc(iu.label) + ' (Ctrl+Z)' : 'ยังไม่มีสิ่งที่เลิกทำได้ในรอบนี้'}">↶ เลิกทำ</button><button class="btn sm" data-act="redo"${ir ? '' : ' disabled'} title="${ir ? 'ทำซ้ำ: ' + esc(ir.label) + ' (Ctrl+Y)' : 'ไม่มีสิ่งที่ทำซ้ำได้'}">↷ ทำซ้ำ</button>`;
 }
 function shellHTML(){
-  const yearSel = S.mode === 'fs' && S.years.length > 1
-    ? `<select id="yearSel">${S.years.map(y => `<option${y === D.fy ? ' selected' : ''}>${y}</option>`).join('')}</select>` : `<b>${D.fy}</b>`;
+  const yearSel = S.mode === 'fs'
+    ? `<select id="yearSel" title="เลือกปีงบประมาณ">${S.years.map(y => `<option value="${y}"${y === D.fy ? ' selected' : ''}>${y}</option>`).join('')}<option value="new">＋ ปีอื่น…</option></select>` : `<b>${D.fy}</b>`;
   if(UX) return uxShellHTML(yearSel);
   return `<header><h1>ทะเบียนคุมเงิน</h1><span class="school">${esc(D.settings.school || '(ยังไม่ได้ตั้งชื่อโรงเรียน — ตั้งที่ ไฟล์ / ตั้งค่า)')}</span><span class="sp"></span>
     <span>ปีงบประมาณ ${yearSel}</span><span class="status ${S.statusCls}" id="status">${esc(S.status)}</span>
@@ -2540,7 +2540,7 @@ const VIEWS = {
       <button class="btn" data-act="checkNow">ตรวจหาการแก้ไขจากเครื่องอื่นตอนนี้</button> <button class="btn" data-act="pick">เปลี่ยนโฟลเดอร์</button>`;
     else if(S.mode === 'local') h += `<p>เก็บในเบราว์เซอร์เครื่องนี้ (ไม่ซิงก์)</p>`;
     else h += `<p>โหมดทดลอง — ไม่บันทึก</p><button class="btn" data-act="reload">ออกจากโหมดทดลอง</button>`;
-    h += `<hr><button class="btn" data-act="downloadJson">ดาวน์โหลดสำเนาข้อมูล (.json)</button> <button class="btn" data-act="importJson">รวมข้อมูลจากไฟล์ .json</button> <button class="btn danger" data-act="replaceJson">นำเข้าแทนที่ข้อมูลปัจจุบัน (.json)</button>${S.mode === 'fs' ? ' <button class="btn danger" data-act="restoreBk">กู้คืนจากไฟล์สำรอง</button>' : ''}
+    h += `<hr><button class="btn" data-act="downloadJson">ดาวน์โหลดสำเนาข้อมูล (.json)</button> <button class="btn" data-act="importJson">รวมข้อมูล / นำเข้าจากไฟล์ .json</button> <button class="btn danger" data-act="replaceJson">นำเข้าแทนที่ข้อมูลปัจจุบัน (.json)</button>${S.mode === 'fs' ? ' <button class="btn danger" data-act="restoreBk">กู้คืนจากไฟล์สำรอง</button>' : ''}
       <p class="mut">“รวมข้อมูล” จะรวมรายการตาม id ไม่ลบของเดิม ใช้ได้กับไฟล์สำรองหรือไฟล์ซ้ำจาก Google Drive · “นำเข้าแทนที่” จะ<b>เขียนทับข้อมูลปีงบนี้ทั้งหมด</b>ด้วยข้อมูลในไฟล์ (ระบบสำรองข้อมูลเดิมไว้ให้ก่อนเสมอ และเครื่องอื่นจะได้ข้อมูลใหม่ตามด้วย)</p></div>`;
     h += `<div class="card"><h2>รุ่นโปรแกรม</h2><p>ใช้อยู่: <b>รุ่น ${esc(APP_VER)}</b>${APP_DATE ? ` (${esc(APP_DATE)})` : ''}
       ${U.info ? ` · มีรุ่นใหม่: <b>รุ่น ${esc(U.info.version)}</b>` : U.checkedAt ? ' · เป็นรุ่นล่าสุดแล้ว' : U.err ? ` · ตรวจไม่ได้ (${esc(U.err)})` : ''}</p>
@@ -2548,7 +2548,7 @@ const VIEWS = {
       <p class="mut">โปรแกรมตรวจรุ่นใหม่ให้เองทุกครั้งที่เปิด (ต้องต่ออินเทอร์เน็ต) · อัปเดตแล้วข้อมูลไม่หาย โปรแกรมรุ่นเดิมสำรองไว้ที่ สำรองโปรแกรม/</p></div>`;
     h += fbLogHTML();
     h += `<div class="card"><h2>ปีงบประมาณ</h2><p>ไฟล์นี้คือปีงบประมาณ <b>${D.fy}</b> (1 ต.ค. ${D.fy-1} – 30 ก.ย. ${D.fy})</p>
-      ${S.mode === 'fs' ? `<button class="btn" data-act="rollover">ขึ้นปีงบประมาณ ${D.fy+1} (ยกยอดคงเหลือไป)</button><p class="mut">สร้างไฟล์ ข้อมูล/ledger-${D.fy+1}.json โดยคัดลอกข้อมูลหลัก และตั้งยอดยกมาเท่ากับยอดคงเหลือปัจจุบันของปีงบ ${D.fy} — ไฟล์ปีเดิมยังอยู่ เลือกดูย้อนหลังได้ที่หัวโปรแกรม</p>` : ''}</div>`;
+      ${S.mode === 'fs' ? `<button class="btn" data-act="newYear">เปิด/สร้างปีงบประมาณอื่น…</button> <button class="btn" data-act="rollover">ขึ้นปีงบประมาณ ${D.fy+1} (ยกยอดคงเหลือไป)</button><p class="mut">สร้างไฟล์ ข้อมูล/ledger-${D.fy+1}.json โดยคัดลอกข้อมูลหลัก และตั้งยอดยกมาเท่ากับยอดคงเหลือปัจจุบันของปีงบ ${D.fy} — ไฟล์ปีเดิมยังอยู่ เลือกดูย้อนหลังได้ที่หัวโปรแกรม</p>` : ''}</div>`;
     return h;
   },
 };
@@ -2905,6 +2905,14 @@ const ACT = {
       render(); toast('รวมข้อมูลแล้ว');
     }catch(e){ alert('รวมไม่สำเร็จ: ' + e.message); }
   },
+  newYear: async () => {
+    if(S.mode !== 'fs') return alert('ต้องเชื่อมโฟลเดอร์ “ทะเบียนคุมเงิน” ก่อนจึงเปิด/สร้างปีงบประมาณได้');
+    const v = prompt(`เปิดหรือสร้างปีงบประมาณ (พ.ศ.)\nมีอยู่แล้ว: ${S.years.join(', ') || '-'}\n\nพิมพ์ปี เช่น ${D.fy - 1} หรือ ${D.fy + 1}`, '');
+    if(v == null) return;
+    const fy = +String(v).trim();
+    if(!(fy >= 2500 && fy <= 2700)) return alert('กรุณาพิมพ์ปี พ.ศ. 4 หลัก เช่น 2569');
+    await openOrCreateYear(fy, true);
+  },
   rollover: async () => {
     const ny = D.fy + 1;
     if(S.years.includes(ny)){ if(confirm(`มีไฟล์ปีงบ ${ny} อยู่แล้ว เปิดไฟล์นั้นหรือไม่`)) await switchYear(ny); return; }
@@ -2919,6 +2927,73 @@ const ACT = {
   },
 };
 async function switchYear(fy){ await S.queue; V.period = 'all'; await openYear(+fy); }
+/* เปิดปีงบที่มีไฟล์อยู่แล้ว หรือสร้างใหม่ (ปีถัดไป = ขึ้นปีงบ/ยกยอด · ปีอื่น = คัดลอกข้อมูลหลักจากปีที่เปิดอยู่ ยอดยกมา 0 ให้กรอกเอง) */
+async function openOrCreateYear(fy, ask){
+  if(fy === D.fy) return true;
+  if(S.years.includes(fy)){ await switchYear(fy); return true; }
+  if(fy === D.fy + 1 && ask){ await ACT.rollover(); return D.fy === fy; }
+  if(ask && !confirm(`ยังไม่มีไฟล์ปีงบประมาณ ${fy}\nสร้างใหม่หรือไม่?\n\n• คัดลอกประเภทเงิน บัญชี หมวดย่อย ร้านค้า โครงการ ผู้ลงนาม จากปีงบ ${D.fy}\n• ยอดยกมาเป็น 0 ทั้งหมด (กรอกเองได้ที่ ข้อมูลหลัก หรือนำเข้าจากไฟล์)\n• ไฟล์ปีงบ ${D.fy} ยังอยู่เหมือนเดิม`)) return false;
+  await S.queue;
+  const t = now(), nd = structuredClone(D);
+  nd.fy = fy; nd.txns = []; nd.log = []; nd.deleted = {}; nd.meta = {savedAt:t, savedBy:S.machine||'ไม่ระบุชื่อเครื่อง', catSeed:1};
+  nd.funds.forEach(f => { f.bf = 0; f.updatedAt = t; });
+  nd.cats.forEach(c => { c.bf = 0; c.updatedAt = t; });
+  nd.accounts.forEach(a => { a.bf = 0; a.stmtDate = ''; a.stmtBalance = null; a.updatedAt = t; });
+  const fh = await S.dataDir.getFileHandle(`ledger-${fy}.json`, {create:true}); const w = await fh.createWritable(); await w.write(JSON.stringify(nd, null, 1)); await w.close();
+  S.years.push(fy); S.years.sort(); await switchYear(fy); toast(`สร้างปีงบประมาณ ${fy} แล้ว`);
+  return true;
+}
+/* นำเข้าชุดข้อมูลที่แปลงมาจากทะเบียน Excel แบบเดิม ({kind:'school-ledger-import'}) — ข้อมูลอยู่ในเครื่องเท่านั้น
+   txns[].id คงที่ → นำเข้าซ้ำจะข้ามรายการที่มีแล้ว · funds ที่ยังไม่มีจะสร้างใต้หัวหมวด · cats จับคู่ตามชื่อ · ทั้งหมดเป็นการกระทำเดียว (เลิกทำได้) */
+async function importPackage(pkg, fname){
+  const fy = +pkg.fy, list = Array.isArray(pkg.txns) ? pkg.txns : [];
+  if(!fy || !list.length) return alert('ไฟล์นำเข้าไม่มีรายการ');
+  if(fy !== D.fy){
+    if(S.mode === 'fs'){
+      if(!confirm(`ไฟล์นี้เป็นข้อมูลปีงบประมาณ ${fy} แต่ที่เปิดอยู่คือปีงบ ${D.fy}\nเปิด${S.years.includes(fy) ? '' : '/สร้าง'}ปีงบ ${fy} แล้วนำเข้าหรือไม่`)) return;
+      if(!await openOrCreateYear(fy, false)) return;
+      if(D.fy !== fy) return;
+    } else {
+      if(!confirm(`ไฟล์นี้เป็นปีงบ ${fy} (โหมดนี้ไม่ได้เชื่อมโฟลเดอร์) เปลี่ยนปีงบที่เปิดอยู่เป็น ${fy} แล้วนำเข้าหรือไม่`)) return;
+      D.fy = fy;
+    }
+  }
+  const have = new Set(D.txns.map(t => t.id)), todo = list.filter(t => !have.has(t.id));
+  if(!todo.length) return alert(`รายการในไฟล์นี้ (${list.length} รายการ) นำเข้าไว้แล้วทั้งหมด`);
+  const dates = todo.map(t => t.date).sort(), bfKeys = Object.keys(pkg.bf || {});
+  const bfChg = bfKeys.filter(k => (findIn('funds', k)?.bf || 0) !== pkg.bf[k]);
+  const abChg = Object.keys(pkg.acctBf || {}).filter(k => findIn('accounts', k) && (findIn('accounts', k).bf || 0) !== pkg.acctBf[k]);
+  if(!confirm(`นำเข้า “${pkg.title || fname}”\n\n• ${todo.length} รายการ (${thDate(dates[0])} – ${thDate(dates[dates.length-1])})${todo.length < list.length ? `\n• ข้าม ${list.length - todo.length} รายการที่มีอยู่แล้ว` : ''}${bfChg.length ? `\n• ตั้งยอดยกมา ${bfChg.length} ประเภทเงิน ตามไฟล์` : ''}${abChg.map(k => `\n• ตั้งยอดยกมาบัญชี “${acctName(k)}” = ${fmt(pkg.acctBf[k])}`).join('')}\n• เพิ่มประเภทเงิน/หมวดย่อยที่ยังไม่มีให้อัตโนมัติ\n\nยกเลิกได้ภายหลังด้วยปุ่ม “เลิกทำ”`)) return;
+  await S.queue;
+  const t0 = now(), mo = Math.max(0, ...D.funds.map(f => f.order || 0));
+  for(const nf of pkg.funds || []){
+    if(findIn('funds', nf.id)) continue;
+    const par = findIn('funds', nf.parentId) || {};
+    upsert('funds', {id:nf.id, group:nf.group || par.group || '', name:nf.name, cat:nf.cat || par.cat || 'off', acctId:nf.acctId || par.acctId || '', parentId:par.id ? nf.parentId : '', bf:0, order:mo + 1, updatedAt:t0});
+  }
+  const need = new Set(todo.flatMap(t => t.items.map(i => i.fundId)));
+  const miss = [...need].filter(id => !findIn('funds', id) || isParent(id));
+  if(miss.length){ alert('ไม่พบประเภทเงิน (หรือเป็นหัวหมวด): ' + miss.join(', ') + '\nยกเลิกการนำเข้า'); return; }
+  const catId = (fid, name) => {
+    if(!name) return '';
+    const n = name.trim(); let c = D.cats.find(x => x.fundId === fid && x.name.trim() === n);
+    if(!c){ c = {id:uid(), fundId:fid, name:n, order:catsOf(fid).length + 1}; upsert('cats', c); }
+    return c.id;
+  };
+  for(const pc of pkg.cats || []) catId(pc.fundId, pc.name);
+  for(const k of bfChg){ const f = findIn('funds', k); if(f) upsert('funds', {...f, bf:pkg.bf[k]}); }
+  for(const k of abChg) upsert('accounts', {...findIn('accounts', k), bf:pkg.acctBf[k]});
+  const acc0 = findIn('accounts', pkg.accountId) ? pkg.accountId : '';
+  todo.forEach((x, i) => {
+    const items = x.items.map(it => { const c = catId(it.fundId, it.catName); return c ? {fundId:it.fundId, catId:c, amount:it.amount} : {fundId:it.fundId, amount:it.amount}; });
+    const acc = acc0 || findIn('funds', items[0].fundId)?.acctId || banks()[0]?.id || 'cash';
+    const t = {id:x.id, kind:x.kind, date:x.date, desc:x.desc || '', note:x.note || '', createdAt:t0 + (x.seq ?? i), items, accountId:acc, docNo:x.docNo || '', method:acc === 'cash' ? 'cash' : 'transfer'};
+    if(x.kind === 'in') t.payer = x.payer || ''; else { t.payType = 'voucher'; t.projectId = ''; }
+    upsert('txns', t);
+  });
+  await commit(); render();
+  toast(`นำเข้า ${todo.length} รายการแล้ว`, 5000);
+}
 
 /* ---------- ผูกเหตุการณ์ ---------- */
 document.addEventListener('click', e => {
@@ -2944,7 +3019,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target;
-  if(el.id === 'yearSel') return switchYear(el.value);
+  if(el.id === 'yearSel'){ if(el.value === 'new'){ el.value = D.fy; return ACT.newYear(); } return switchYear(el.value); }
   if(el.id === 'replaceFile'){
     const f = el.files[0]; el.value = ''; if(!f) return;
     f.text().then(txt => replaceFromJson(txt, f.name)).catch(err => alert('นำเข้าไม่สำเร็จ: ' + err.message));
@@ -2953,7 +3028,9 @@ document.addEventListener('change', e => {
   if(el.id === 'importFile'){
     const f = el.files[0]; el.value = ''; if(!f) return;
     f.text().then(txt => {
-      const r = normalize(JSON.parse(txt));
+      const raw = JSON.parse(txt);
+      if(raw && raw.kind === 'school-ledger-import') return importPackage(raw, f.name);
+      const r = normalize(raw);
       if(r.fy !== D.fy && !confirm(`ไฟล์นี้เป็นปีงบ ${r.fy} แต่ที่เปิดอยู่คือปีงบ ${D.fy} รวมต่อหรือไม่`)) return;
       D = mergeData(D, r); commit(); toast(`รวมข้อมูลจาก ${f.name} แล้ว`);
     }).catch(err => alert('อ่านไฟล์ไม่ได้: ' + err.message));
