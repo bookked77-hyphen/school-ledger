@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ทะเบียนคุมเงิน</title>
 <meta name="author" content="ครูบุ๊ก ธีรพัฒน์ เปี่ยมงาม">
-<meta name="app-version" content="9.1.3">
-<meta name="app-date" content="19 ธ.ค. 2569">
-<!-- legacy: <meta name="app-version" content="9.0103"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
+<meta name="app-version" content="9.2.0">
+<meta name="app-date" content="23 ธ.ค. 2569">
+<!-- legacy: <meta name="app-version" content="9.0200"> (ให้โปรแกรมรุ่น ≤9 ตรวจไฟล์ที่ดาวน์โหลดผ่าน — สคริปต์เผยแพร่เขียนบรรทัดนี้เอง) -->
 <meta name="claude:search" content="School finance ledger app (ทะเบียนคุมเงิน). Enter a receipt, payment or cash/bank transfer once and it posts to the cash book, per-fund registers, bank registers and cheque register. Shows reconciliation checks, exports Excel and Word reports (district packet, fund-type summary split by subsidy and school revenue). Thai Buddhist-era dates, fiscal year Oct-Sep. Clean business look with tabs, plus a switchable Experience mode with a grouped sidebar, home dashboard, Ctrl+K page search and a phone layout.">
 <style>
 :root{--ink:#1f2937;--mut:#6b7280;--line:#d6dbe3;--bg:#f4f6f9;--card:#fff;--pri:#1e3a5f;--acc:#2563eb;--ok:#15803d;--warn:#b45309;--err:#b91c1c;--in:#166534;--out:#9a3412}
@@ -816,7 +816,8 @@ function fundCatModel(fid, p, catId){
 }
 function fundModel(fid, p, catId){
   const f = findIn('funds', fid);
-  if(isParent(fid)) return revModel(fid, p);
+  if(isParent(fid)) return revModel(fid, p, catId === '_cols');
+  if(catId === '_cols' && catsOf(fid).length) return catColsModel(fid, p);
   if(catId && catsOf(fid).length) return fundCatModel(fid, p, catId);
   const R = periodRange(p), FY = fyRange(D.fy);
   const b0 = balancesBefore(R.start), bal = fundSplit(b0.fa, fid);
@@ -866,16 +867,16 @@ function fundModel(fid, p, catId){
     rows, sigs:SIG3(),
   };
 }
-/* ทะเบียนเงินรายได้สถานศึกษา แยกหมวดย่อย (หัวหมวดที่มีประเภทเงินย่อย) */
-function revModel(pid, p){
-  const f = findIn('funds', pid), kids = childFunds(pid), R = periodRange(p);
-  const b0 = balancesBefore(R.start), bal = kids.map(k => b0.fund[k.id]||0);
+/* ทะเบียนแบบหลายคอลัมน์ (แบบ Excel ของครูบัญชี): รวมทั้งหมด +รับ | −จ่าย | คงเหลือ แล้วต่อด้วยคอลัมน์ละประเภท/หมวด (+รับ,−จ่าย | เหลือ)
+   specs = [{name, bf: ยอด ณ ก่อนวันเริ่มช่วง, d: t => ยอดของรายการนี้ในคอลัมน์ (+รับ −จ่าย)}]  ไม่นับฝาก/ถอน/โอน */
+function multiColModel(specs, p, meta){
+  const R = periodRange(p), bal = specs.map(c => c.bf);
   const rows = [{c:[thDate(R.start), '', 'ยอดยกมา', null, null, sum(bal), ...bal.flatMap(v => [null, v])], cls:'bf'}];
-  let mk = null, mi = 0, mo = 0, mk2 = kids.map(() => 0), ti = 0, to = 0;
-  const flush = () => { if(mk) rows.push({c:['', '', `ยอดยกไป (${monthLabel(mk)})`, mi, mo, sum(bal), ...bal.flatMap((v, i) => [mk2[i], v])], cls:'sub'}); mi = mo = 0; mk2 = kids.map(() => 0); };
+  let mk = null, mi = 0, mo = 0, mk2 = specs.map(() => 0), ti = 0, to = 0;
+  const flush = () => { if(mk) rows.push({c:['', '', `ยอดยกไป (${monthLabel(mk)})`, mi, mo, sum(bal), ...bal.flatMap((v, i) => [mk2[i], v])], cls:'sub'}); mi = mo = 0; mk2 = specs.map(() => 0); };
   for(const t of txnsIn(R.start, R.end)){
     if(t.kind === 'xfer') continue;
-    const per = kids.map(k => sum(t.items.filter(i => i.fundId === k.id).map(i => i.amount)) * (t.kind === 'in' ? 1 : -1));
+    const per = specs.map(c => c.d(t));
     if(!per.some(Boolean)) continue;
     const m = t.date.slice(0,7); if(m !== mk){ flush(); mk = m; }
     const tot = sum(per), vi = tot > 0 ? tot : 0, vo = tot < 0 ? -tot : 0;
@@ -885,12 +886,34 @@ function revModel(pid, p){
   flush();
   if(p === 'all') rows.push({c:['', '', 'รวมทั้งปีงบประมาณ', ti, to, sum(bal), ...bal.flatMap(v => [null, v])], cls:'total'});
   return {
-    sheet:f?.name||'เงินรายได้', title:`ทะเบียนคุมเงินนอกงบประมาณ ${D.settings.school||''}`.trim(), sub:[`ประเภท${f?.name||''} (แยกหมวด)`, `ปีงบประมาณ ${D.fy}`, p === 'all' ? '' : R.label].filter(Boolean).join(' · '),
-    head:[[{t:'วันที่',rs:2},{t:'ที่เอกสาร',rs:2},{t:'รายการ',rs:2},{t:'รวมทั้งหมด',cs:3}, ...kids.map(k => ({t:k.name, cs:2}))],
-          [{t:'+รับ'},{t:'−จ่าย'},{t:'คงเหลือ'}, ...kids.flatMap(() => [{t:'+รับ,−จ่าย'},{t:'เหลือ'}])]],
-    cols:[{w:10,k:'center'},{w:15,k:'center'},{w:36,k:'text'},{w:13,k:'money'},{w:13,k:'money'},{w:14,k:'money'}, ...kids.flatMap(() => [{w:12,k:'money'},{w:13,k:'money'}])],
+    sheet:meta.sheet, title:`ทะเบียนคุมเงินนอกงบประมาณ ${D.settings.school||''}`.trim(), sub:[meta.sub, `ปีงบประมาณ ${D.fy}`, p === 'all' ? '' : R.label].filter(Boolean).join(' · '),
+    head:[[{t:'วันที่',rs:2},{t:'ที่เอกสาร',rs:2},{t:'รายการ',rs:2},{t:'รวมทั้งหมด',cs:3}, ...specs.map(c => ({t:c.name, cs:2}))],
+          [{t:'+รับ'},{t:'−จ่าย'},{t:'คงเหลือ'}, ...specs.flatMap(() => [{t:'+รับ,−จ่าย'},{t:'เหลือ'}])]],
+    cols:[{w:10,k:'center'},{w:15,k:'center'},{w:36,k:'text'},{w:13,k:'money'},{w:13,k:'money'},{w:14,k:'money'}, ...specs.flatMap(() => [{w:12,k:'money'},{w:13,k:'money'}])],
     rows, sigs:SIG3(),
   };
+}
+const sgn = t => t.kind === 'in' ? 1 : -1;
+/* คอลัมน์ของหมวดย่อยในประเภทเงินหนึ่ง (+ "ไม่ระบุหมวด" ถ้ามียอด) */
+function catSpecs(fid, p, prefix){
+  const R = periodRange(p), f = findIn('funds', fid);
+  const list = [...catsOf(fid).map(c => [c.id, c.name]), ['_none', 'ไม่ระบุหมวด']].map(([id, name]) => {
+    const ok = catOk(fid, id), b = catBalBefore(fid, id, R.start);
+    return {name:(prefix ? (f?.name||'').split('/').pop() + ': ' : '') + name, bf:b.cash + b.bank + b.gov, d:t => sum(t.items.filter(ok).map(i => i.amount)) * sgn(t), none:id === '_none'};
+  });
+  return list.filter(c => !c.none || c.bf || txnsIn(R.start, R.end).some(t => t.kind !== 'xfer' && c.d(t)));
+}
+/* ทะเบียนเงินรายได้สถานศึกษา แยกประเภทย่อย (หัวหมวดที่มีประเภทเงินย่อย)  splitCats: แยกประเภทที่มีหมวดย่อย (เช่น เบ็ดเตล็ด) ออกเป็นคอลัมน์ละหมวด */
+function revModel(pid, p, splitCats){
+  const f = findIn('funds', pid), b0 = balancesBefore(periodRange(p).start);
+  const specs = childFunds(pid).flatMap(k => splitCats && catsOf(k.id).length ? catSpecs(k.id, p, true)
+    : [{name:k.name, bf:b0.fund[k.id]||0, d:t => sum(t.items.filter(i => i.fundId === k.id).map(i => i.amount)) * sgn(t)}]);
+  return multiColModel(specs, p, {sheet:f?.name||'เงินรายได้', sub:`ประเภท${f?.name||''} (แยกหมวด${splitCats ? ' และหมวดย่อย' : ''})`});
+}
+/* ประเภทเงินที่มีหมวดย่อย (เช่น รายได้อื่น/เบ็ดเตล็ด): คอลัมน์ละหมวด */
+function catColsModel(fid, p){
+  const f = findIn('funds', fid);
+  return multiColModel(catSpecs(fid, p), p, {sheet:(f?.name||'ประเภทเงิน') + ' แยกหมวด', sub:`ประเภทเงิน ${fid && findIn('funds', fid)?.parentId ? fundName(f.parentId) + ' – ' : ''}${f?.name||''} (แยกคอลัมน์ตามหมวดย่อย)`});
 }
 function acctModel(aid, p){
   const R = periodRange(p), a = findIn('accounts', aid), isCash = a?.kind === 'cash';
@@ -2410,9 +2433,11 @@ const VIEWS = {
   },
   fund(){
     if(!findIn('funds', V.fundId)) V.fundId = funds()[0]?.id;
-    const cs = catsOf(V.fundId);
-    if(!cs.length || (V.fundCat && V.fundCat !== '_none' && !cs.some(c => c.id === V.fundCat))) V.fundCat = '';
-    const catSel = cs.length ? `<div style="min-width:240px"><label>หมวดย่อย</label><select data-v="fundCat"><option value="">ทั้งหมด (พร้อมสรุปตามหมวด)</option>${cs.map(c => `<option value="${c.id}"${V.fundCat === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}<option value="_none"${V.fundCat === '_none' ? ' selected' : ''}>ไม่ระบุหมวด</option></select></div>` : '';
+    const cs = catsOf(V.fundId), par = isParent(V.fundId), parCats = par && childFunds(V.fundId).some(k => catsOf(k.id).length);
+    if(par ? !(parCats && V.fundCat === '_cols') : (!cs.length || (V.fundCat && V.fundCat !== '_none' && V.fundCat !== '_cols' && !cs.some(c => c.id === V.fundCat)))) V.fundCat = '';
+    const o = (v, l) => `<option value="${v}"${V.fundCat === v ? ' selected' : ''}>${esc(l)}</option>`;
+    const catSel = par ? (parCats ? `<div style="min-width:260px"><label>รูปแบบ</label><select data-v="fundCat">${o('', 'คอลัมน์ละประเภทย่อย')}${o('_cols', 'แยกหมวดย่อยของเบ็ดเตล็ดเป็นคอลัมน์ด้วย')}</select></div>` : '')
+      : cs.length ? `<div style="min-width:260px"><label>หมวดย่อย</label><select data-v="fundCat">${o('', 'ทั้งหมด (พร้อมสรุปตามหมวด)')}${o('_cols', 'ทุกหมวด แยกคอลัมน์ (แบบ Excel)')}${cs.map(c => o(c.id, c.name)).join('')}${o('_none', 'ไม่ระบุหมวด')}</select></div>` : '';
     return repView([fundModel(V.fundId, V.period, V.fundCat)], 'fund', `<div style="min-width:340px"><label>ประเภทเงิน</label><select data-v="fundId">${fundOptions(V.fundId, true)}</select></div>${catSel}`);
   },
   daily(){
